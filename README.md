@@ -40,7 +40,7 @@ Nine battles found in the game files, playable from the **Story Battles** list w
 | The Final Battle (Early) | An earlier final battle: Idore and the Hierophant together in the audience hall, surrounded by Automatons. |
 
 They're listed from the start, so their titles can spoil the story. Clearing one gives its rewards but no crown.
-What else was cut, and how these were restored: [CUT_CONTENT.md](CUT_CONTENT.md).
+What else was cut, and where these battles come from: [CUT_CONTENT.md](CUT_CONTENT.md).
 
 ## Save editor
 A standalone editor for any Triangle Strategy save, with or without the mod. It runs on Windows and on Steam Deck /
@@ -48,7 +48,9 @@ Linux (Desktop Mode). Every edit is rated **Safe / Risky / Dangerous** from the 
 first. Before every write it backs up the whole save folder, and it won't write while the game is running.
 
 - **Units:** level, EXP, stats, class and weapon; learn or unlearn moves; **Learn all qualifying moves**;
-  promote and demote; un-buy weapon-tree nodes; export a unit to a file and import it into another save.
+  promote and demote; un-buy weapon-tree nodes; export a unit to a file and import it into another save; copy a unit
+  from another save; **Recruit base-game characters**, which puts base-game characters your run never recruited in
+  the party now, the way the game's own late recruits join.
 - **Recruits:** add the TSMod recruits to any save; remove them; back up and restore a recruit; pick each recruit's
   Golden route squad; **Scrub TSMod data**, which removes everything TSMod added to a save, as a way back to the unmodded game (not yet proven in game).
 - **Items and shop:** counts of items, materials, medals and accessories; set shop stock, or restock everything sold out.
@@ -68,7 +70,7 @@ Setup and details: [tools/saveeditor/README.md](tools/saveeditor/README.md).
    `TRIANGLE_STRATEGY\Content\Paks`.
 3. Copy `TSMod_P.pak` into that folder, next to `TRIANGLE_STRATEGY-WindowsNoEditor.pak`. Keep the name as it is.
 4. The `SaveEditor` folder can go anywhere. On Windows, start it with `TSMod Save Editor.bat` (it needs Python 3.11 or
-   newer and offers to install it); on Steam Deck / Linux, run `sh "TSMod Save Editor.sh"`.
+   newer and offers to install it); on Steam Deck / Linux, double-click `TSMod Save Editor.sh` (or run `sh "TSMod Save Editor.sh"` in a terminal).
 
 **Steam Deck:** step-by-step guide in [STEAM_DECK.md](STEAM_DECK.md).
 
@@ -79,6 +81,8 @@ Steam Cloud). Otherwise Steam can replace a save the editor just wrote with its 
 save that then needs the pak on every PC you play on.
 
 ## Good to know
+- Needs the current Steam version of the game (v1.1.0). Older versions of the game aren't supported.
+- Only one TSMod pak at a time; don't rename it (the `_P` suffix makes the game load it as a patch).
 - A save that contains the recruits needs the pak installed to load. Don't remove the pak while you play such a save.
 - To uninstall, delete `TSMod_P.pak` and play saves made before installing (or a backup).
 - Recruit weapon trees cost gold only (the game's Materials screen has room for a fixed number of characters).
@@ -112,7 +116,9 @@ Requirements:
 - The game's data tables as JSON (`python tools/dump_tables.py`, into `data/tables/`) if you regenerate a recruit
   with `tools/gen_recruit.py`.
 
-If the game isn't in a standard Steam folder, set `TS_PAKS_DIR` to its `Content\Paks` folder. The full release pak:
+If the game isn't in a standard Steam folder, set `TS_PAKS_DIR` to its `Content\Paks` folder. The full release pak
+(in bash or Git Bash: `build_mod.py` doesn't expand the `recruit_*_full` pattern itself, so on cmd or PowerShell list
+the 20 `mods/recruit_<name>_full` folders instead):
 
 ```
 python tools/build_mod.py mods/recruit_*_full mods/join_release mods/ch17g_split mods/dragan_trap mods/landroi_heroic_end mods/b2_hooks mods/c_hooks mods/d_hooks mods/cut_battles mods/npc_prohibit mods/fast_ch1 mods/unlock_repair mods/release_log mods/deploy_fix --name TSMod --out build

@@ -1,7 +1,7 @@
 # Roselle draft vs the shipped Rosellan Village battle: full map diff (2026-11-21) [read]
 
 Compared: the cut draft `Map/Story/ms12_x23/ms12_x23_battle_01` with the shipped Chapter 11 battle "Routing the Roselle"
-`Map/Story/ms11_x20/ms11_x20_battle_01`, at all three layers. Tools: UAssetGUI JSON (`maps/src/*.json`), `tools/wbmap.py`,
+`Map/Story/ms11_x20/ms11_x20_battle_01`, at all three layers. Tools: UAssetGUI JSON (`maps/src/*.json`, made locally from the game files), `tools/wbmap.py`,
 `maps/grid_diff.py` (baked grid, partial decode).
 
 ## 1. Level file (what gets loaded)
@@ -11,7 +11,7 @@ Compared: the cut draft `Map/Story/ms12_x23/ms12_x23_battle_01` with the shipped
 | **Art sublevel** | **none** | `A1_EX_Village_GFX` |
 | Props/other sublevel | **none** | `A1_EX_Village_B_OTH` |
 | Stand-by area | `X_StandBy_GFX/OTH/WB` | same |
-| Extra | `SkySetLevel_Dummy`, `WorldMapLevel` (removed in Test 41b) | none |
+| Extra | `SkySetLevel_Dummy`, `WorldMapLevel` (removed in our fix) | none |
 | AI-zone markers | 2 (`AISetting1`, `AISetting2`) | 8 (`ROOF`, `Right_Wing`, `Left_Wing`, `RIGHT_ARCHER`, `LEFT_ARCHER`, `BOSS`, `AI_Normal`, `AISetting2`) |
 | Camera presets | none | 4 view presets on the level script |
 | Battle grid | `WBAsset/ms12_x23/ms12_x23_battle_01` | `WBAsset/ms11_x20/ms11_x20_battle_01` |
@@ -40,10 +40,10 @@ spawns would stand on roofs or floors instead of "soil", and three on the raised
 - **Textures:** the draft streams no art layer, so even when it loads it would show only grey whitebox blocks
   [inferred from the sublevel list].
 - **The hang:** the draft is the only cut level with no art sublevel. Whether that is why it still hangs is unproven
-  [inferred]; the Test 41d log lines are meant to tell.
+  [inferred].
 - **Option:** switch the draft onto the real village: stream `A1_EX_Village_WB` + `_GFX` + `_B_OTH` and use the shipped
   grid `ms11_x20_battle_01`. The draft's own script, units, rain/storm, barricade events and dialogue stay; its positions
   all fit. It loses only the draft's few height tweaks and its untagged roofs.
 
-## Decision (user, 2026-11-21)
-Use the real map: done in `maps/fix_levels.py` (Test 41e).
+## Decision (2026-11-21)
+Use the real map: done in `maps/fix_levels.py`; this is how the battle ships.

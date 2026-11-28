@@ -1,6 +1,6 @@
 # Triangle Strategy (PC) save format
 
-Status 2026-11-16: **decrypt and re-encrypt work and are verified**. All 4 of your save files decrypt with matching SHA-1, and re-encrypting gives byte-identical files. Tool: `tools/tssave.py`.
+Status 2026-11-16: **decrypt and re-encrypt work and are verified**. Every save file tested decrypts with matching SHA-1, and re-encrypting gives byte-identical files. Tool: `tools/tssave.py`.
 
 Credit: the cipher and the outer layout were first documented by the community editor [ShaneQi/triangle-strategy-save-editor](https://github.com/ShaneQi/triangle-strategy-save-editor) (`public/lib/core.js` header). `tssave.py` is an independent Python implementation of that description. The unit-record findings below are new.
 
@@ -12,7 +12,7 @@ Credit: the cipher and the outer layout were first documented by the community e
    | Offset | Contents |
    |---|---|
    | 0x00 | `NWER` |
-   | 0x04 | u16 version (57 for your saves) |
+   | 0x04 | u16 version (57 in Steam v1.1.0 saves) |
    | 0x06 | u16 = 1 |
    | 0x08 | u8 kind (0 system, 1 game) |
    | 0x09–0x0B | flags (0x0A differs per slot type: 00 slot, 01 autosave, 02 continue) |
@@ -22,12 +22,12 @@ Credit: the cipher and the outer layout were first documented by the community e
 
    Cipher: a 256-byte substitution table T, built by 128 rounds of swaps keyed on the SHA-1. Then `c[i] = T[p[i]] ^ K[i % 20]`, with `i` counted from 0x40. It's self-keyed and self-checking: change the plaintext and `encrypt` recomputes the SHA-1 and re-keys.
 3. **Game-data plaintext** = 0x40 header + three `int32 length + bytes` sections + SHA-1:
-   - **s0, slot preview:** saved-at (FDateTime ticks), play time in seconds, leader level (u16), a byte, leader name, location label, thumbnail (BGRA), title strings. Your slot 1: saved 2025-07-14 16:39, **186h 45m**, Lv 50, leader Serenoa.
-   - **s1, game state** (620 KB in your save): 24 serialized parts (story chart, choices, convictions, inventory, units, flags, money …). The editor's `s1parse.js` maps them all.
+   - **s0, slot preview:** saved-at (FDateTime ticks), play time in seconds, leader level (u16), a byte, leader name, location label, thumbnail (BGRA), title strings.
+   - **s1, game state** (about 620 KB in a late-game save): 24 serialized parts (story chart, choices, convictions, inventory, units, flags, money …). The editor's `s1parse.js` maps them all.
    - **s2, field/battle state** (current map, camera, scene).
 
 ## s1 part map (2026-11-19)
-**[community]** ShaneQi's save editor (read for reference only; no code copied) parses all of s1 by translating the exe's own serializers (`FUN_140d3c7e0` and children; verify in our Ghidra project before relying on one). Order:
+**[community]** ShaneQi's save editor (read for reference only; no code copied) parses all of s1 by translating the exe's own serializers (`FUN_140d3c7e0` and children; verify against the exe before relying on one). Order:
 1. story chart: `TMap<FName, 4 bools>`;
 2. dialogue choices: `TMap<FName, bool>`;
 3. vote events;
@@ -77,9 +77,9 @@ vanilla tables that vanilla saves also hold is `BATTLE_ABILITY_AUTO_HEAL_TOUGHNE
 
 - Each unit record starts with the unit-master `FString`. **The 16-int32 stat block sits exactly 83 bytes after the string's length field + 3**, verified on all 31 units seen. Order: `level, exp, move×100, jump up, jump down, HP, TP, speed(f32), TP/turn(f32), STR, INT, DEX, AGI, LUK, DEF, MDF` (STR..MDF order from the editor's notes). These are copies of the growth-table row; the game recomputes them on level-up, class change and battle entry.
 - **A New Game pre-creates unit records for all 30 recruits** (Lv 1, unjoined ones included). Joining doesn't create them.
-- **A non-original recruit gets a record added on `JoinParty`.** The test autosave has `UNIT_MASTER_CH_N106` (Sycras) with Lv 2, EXP 10, HP 96, Str 8, matching the in-game screens. So the save format needs no special support for new recruits.
+- A save made with a recruit mod holds the recruit's record like any other unit (e.g. `UNIT_MASTER_CH_N106`, Sycras, with Lv 2, EXP 10, HP 96, Str 8, matching the in-game screens): the format needs no special support for new recruits. The record itself comes from New Game, not from `JoinParty` (below).
 - Fixed 29-entry list of `P002…P030`, each with 4 bytes `[flag, flag, flag, index]`. In the completed save all flags are `01 01 01`. Probably a met/recruitable status table. Sycras isn't in it, yet he shows in the Roster, so the Roster doesn't depend on it.
-- A short list (`P001–P005 + N106` in the test save) looks like the current team/deployment list.
+- A short list (`P001–P005 + N106` in a test save) looks like the current team/deployment list.
 
 - **Unit array (2026-11-16):** an int32 count followed by contiguous records sorted by unit-master id. Each record starts with its unit-master FString. Sizes: about 590 bytes at Lv 1–2, 2.4–3.1 KB late game. The array is followed by the world tail: leader-name FString, then **gold (int32)**.
 - **`JoinParty` can't create a record.** It returns false for a unit with no record. Records are made only at New Game, for every growth unit at that time. To add a new unit to an existing save, use `tools/tsunits.py inject <target> <template> <UNIT_MASTER_ID> <out>`, which copies a record from a save that has one.
@@ -95,9 +95,9 @@ vanilla tables that vanilla saves also hold is `BATTLE_ABILITY_AUTO_HEAL_TOUGHNE
 ## Using the tool (always on copies)
 
 ```
-.venv/Scripts/python tools/tssave.py summary  <file.sav>            # preview + every unit's level/EXP/stats
-.venv/Scripts/python tools/tssave.py decrypt  <file.sav> <out.bin>   # plaintext (SHA-1 verified)
-.venv/Scripts/python tools/tssave.py encrypt  <template.sav> <plain.bin> <out.sav>
+python tools/tssave.py summary  <file.sav>            # preview + every unit's level/EXP/stats
+python tools/tssave.py decrypt  <file.sav> <out.bin>   # plaintext (SHA-1 verified)
+python tools/tssave.py encrypt  <template.sav> <plain.bin> <out.sav>
 ```
 
 `encrypt` writes a **new** file; it never touches the game's save folder. 

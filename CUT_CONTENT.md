@@ -8,7 +8,7 @@ How this was found:
 Labels:
 - **[read]**: seen directly in the data.
 - **[inferred]**: my interpretation.
-- **[ask]**: needs your player-side knowledge.
+- **[ask]**: open question; player-side knowledge welcome.
 
 Not indexed: non-map binary assets (blueprints) and the exe's compiled logic. So "unused" means *unused in data*, not proven unreachable.
 
@@ -186,7 +186,7 @@ polygon staircase in place of the ship-boarding mechanic [tested].
 - **Umbra (N209)**, イルジオン ("Illusion") in Japanese:
   - It has an English name and an exe character id.
   - The voice-test script loads it next to Lyla and Tenebris (N208).
-  - It has no unit, portrait, sprite or stats, so it's cut or merged [read]. **[ask]** Is there an "Umbra" anywhere in the game?
+  - It has no unit, portrait, sprite or stats, so it's cut or merged [read]. **[ask]** Is there an "Umbra" anywhere in the game? (A full search found none.)
   - Full search 2026-11-23 [read]: not even a `GOP_Unit_Master` row (the scripts' `chara.call` points at nothing); nothing named N209 in the pak. Both test scripts load `N209` **and** Sorsley's Guard Captain (`UNIT_MASTER_CH_M101_01`) side by side, and the captain's battle data is filed as `N303` (Dagger Fighter, Ch.10 route B), not `N209`. So Umbra is unlikely to be an early captain, though a later merge can't be ruled out [inferred].
 - **Unused guest versions of four recruits** [read], all `bIsGuest`, using their player classes and weapons:
   - `P039` Rudolph (Hunter)
@@ -229,7 +229,7 @@ Defined, with English text, but referenced by nothing else in the pak:
 | **Fire Form / Ice Form** | Names only, no help text. |
 | **Cobalt Blue Anklet** | Accessory name text only. No accessory row exists. |
 
-**[ask]** You remember some of these from the game. If you can recall who had Preserve TP, Poised to Strike, Leg Trap or TP Drain, I'll trace that unit. It would point to a gap in the sweep.
+**[ask]** If you remember a unit with Preserve TP, Poised to Strike, Leg Trap or TP Drain in the game, that would point to a gap in the sweep.
 
 Also unused:
 - Unnamed buffs: `STR_UP`, `HP_UP`, `HP50PER_LOW_ALL_PARAM_UP` ("all stats up below 50% HP"), `ENEMY_UNIT_AROUND_STR/INT_UP`, `SWAP_FRIEND`, `HOT_PURSUIT`, `SELF_HEAL`, `MAGIC_CHARGE`, `E_DOUBLE_TURN`.
@@ -254,7 +254,7 @@ Statuses:
   - `BGM_M13_JIN_JOIN` (join jingle?)
   - `BGM_M62_JIN_JUDGE`
   - `BGM_M63_SYS_VOTE`
-  - **[ask]** whether you recognize them in game.
+  - **[ask]** whether they play anywhere in game.
 - Prototype music `BGM_PP_*` is used only by old prototype scripts.
 
 ## 5. Prototype ("PrePro" = pre-production) leftovers [read]
@@ -289,10 +289,12 @@ Short version:
 - About 30 test maps (`TestMap/Battle/*`: AI, gimmicks, trolley, route search) and the debug Lua (`Develop/`, `TestGameFlow/`, `Debug_Scenario/`).
   - They're useful references for scripting custom battles.
 
-## 7. Modding value (my ranking)
+## 7. Modding value (ranking at the time of the sweep)
+**Since done:** TSMod restores nine cut battles in the Story Battles list (the Tourney final, the three Chapter 17 duels, the Roselle draft, the river test battle, and early versions of the Idore, Lyla and final battles); see the README.
+
 1. **Tourney final vs Maxwell** (1a): script, map and dialogue all exist. Wire it as a mock battle via `GOP_Quest_Info`.
    - Missing: English intro text (translatable), and possibly a proper unit record for the Dawnspear.
-2. **Chapter 17 duels** (1b) and **Jerrom / Avlora battles** (1c, 1d): playable scripts and maps, so they're mock-battle candidates right now.
+2. **Chapter 17 duels** (1b) and **Jerrom / Avlora battles** (1c, 1d): playable scripts and maps, so they were mock-battle candidates.
    - They also give enemy Roland, Frederica and Benedict stats (N402–N404) for future kits.
 3. **Unused abilities** (3a): drop-in fill-ins that are genuinely "from the game's data" (TP Drain, Leg Trap, Preserve TP, Poised to Strike).
 4. **Guest versions of Rudolph / Frederica / Corentin / Milo** (2).

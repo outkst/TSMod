@@ -4,10 +4,11 @@ A standalone editor for TRIANGLE STRATEGY (PC, Steam v1.1.0) saves: every value 
 edit is rated **Safe / Risky / Dangerous** using the game's own tables (your game pak plus the installed TSMod pak).
 
 ## Start it
-- **Windows:** double-click `TSModSaveEditor.bat`. It looks for Python 3.11 or newer (with Tk, as python.org installs it).
+- **Windows:** double-click `TSMod Save Editor.bat` in the release folder (`TSModSaveEditor.bat` here, in the source). It looks for Python 3.11 or newer (with Tk, as python.org installs it).
   If there is none, it offers to install the official release with winget (Windows' package manager) or to open
   python.org; then start it again.
-- **Steam Deck (Desktop Mode) and Linux:** run `sh TSModSaveEditor.sh` in Konsole (or a terminal), from this folder.
+- **Steam Deck (Desktop Mode) and Linux:** double-click `TSMod Save Editor.sh` in the release folder, or run
+  `sh "TSMod Save Editor.sh"` (`sh TSModSaveEditor.sh` here, in the source) in Konsole or a terminal.
   SteamOS's own Python already has everything needed; nothing to install. On other Linux systems, install your
   distribution's `python3` and `python3-tk` packages.
   - The editor finds the game and its saves in every Steam library (internal storage and SD card). On Linux the game
@@ -36,7 +37,9 @@ items, story, every id anywhere in the file including saved battle state), with 
 - **Overview:** leader, location, play time and story chapter (names are shown in English even for a save made in another language, using the game's own text), gold, the Scales of Conviction (Liberty, Utility, Morality), and every script variable.
 - **Units:** all unit records. Level, EXP and stats; class and weapon (lists show the unit's own classes and weapon line);
   learned moves (learn from the unit's class tables and weapon trees, or type any id; unlearn); **Add unit from another
-  save** copies a unit record from a save that has one (the existing-save delivery path for recruits).
+  save** copies a unit record from a save that has one (the existing-save delivery path for recruits); **Golden Route
+  Regiment Leader** (the squad a unit joins at the Chapter 17 split: None / Benedict / Roland / Frederica; for TSMod
+  recruits the mod keeps this choice, None means the default squad).
 - **Units, more:** **Learn all qualifying moves** (the game never grants learn-table moves from below a unit's level
   after the fact); **Promote… / Demote** along the unit's class chain; the **weapon tree** (bought nodes, with **Un-buy**;
   buying stays in the game); equipped accessories (shown); **Export / Import unit** (a `.tsunit.json` file, to copy a
@@ -115,7 +118,7 @@ items, story, every id anywhere in the file including saved battle state), with 
   is backed up, then the file is replaced and re-read.
 - **Slot 1 is locked.** It opens normally, but writing it needs a confirmation and typing `UNLOCK`, every time.
 
-## Limits (as of 2026-11-20)
+## Limits
 - Only points with a world-map marker of their own can be story-warp targets.
 - A forward jump replays what the game's scripts write along the way (see **Jump forward** above), not everything a
   real playthrough does: conviction, items, gold, talk and tutorial flags, in-scene dialogue choices and the early
@@ -130,7 +133,7 @@ items, story, every id anywhere in the file including saved battle state), with 
 `model.py` (parse and edit; s1 is walked part by part up to the unit array, which `tools/tsunits.py` handles, then the world
 tail, script variables and flags), `tables.py` (pak tables via tools/tspak.py), `checks.py` (ratings), `story.py` (anchors; data in
 `story_data.json`, generated from the game's exe enum and `Progress/DebugResetAnchor.lua`), `safety.py` (backups, lock,
-writes), `app.py` (Tkinter UI). Test hooks: `TSMOD_EDITOR_SAVEDIR`, `TSMOD_EDITOR_DATA`, `TSMOD_EDITOR_PAKS` point the editor
-at copies. Format notes: `SAVE_FORMAT.md`.
-
-- **Golden Route Regiment Leader** (Units tab): the squad a unit joins at the Chapter 17 split (None / Benedict / Roland / Frederica). For TSMod recruits the mod keeps this choice; None means the default squad.
+writes), `app.py` (Tkinter UI) with `app_more.py` (Units, more tab and the recruit, crash-log and base-game recruit
+dialogs), `features.py` (learn all, promote and demote, shop, Quietus orders), `recruit_tools.py` (add, remove, back up, restore TSMod recruits),
+`crashlogs.py` (Export crash logs; `EDITOR_VERSION`). Test hooks: `TSMOD_EDITOR_SAVEDIR`, `TSMOD_EDITOR_DATA`, `TSMOD_EDITOR_PAKS` point the editor
+at copies. Format notes: `SAVE_FORMAT.md` in the TSMod repository.

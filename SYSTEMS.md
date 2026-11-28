@@ -13,7 +13,7 @@ Confidence tags: **[tested]** proven in-game by us · **[read]** read directly f
 
 | Layer | What lives there | Can we change it? |
 |---|---|---|
-| **C++ engine** (`TRIANGLE_STRATEGY-Win64-Shipping.exe`, module `/Script/Newera`) | Damage math, pathing, AI move/target decisions, turn order, UI, save serialization, the "native" Lua commands (about 1,140 of them, see `lua_commands_raw.txt`) | No (only exe patching, which we haven't attempted) |
+| **C++ engine** (`TRIANGLE_STRATEGY-Win64-Shipping.exe`, module `/Script/Newera`) | Damage math, pathing, AI move/target decisions, turn order, UI, save serialization, the "native" Lua commands (about 1,140 of them) | No (only exe patching, which we haven't attempted) |
 | **DataTables** (`Content/Newera/Data/DataTables`, 80 top-level + localized text) | Almost every number and link: units, classes, weapons, abilities, buffs, terrain, items, shops, quests, battles, text | **Yes.** Field edits, new rows and new names **[tested]** |
 | **Lua 5.1 scripts** (`Content/LuaScriptBin/Src`, encrypted `.lub`) | Story flow, every battle's setup and events, AI ability rules, menus and encampment flow | **Yes.** Replace or append **[tested]** |
 | **Unreal assets** (`.umap` levels, WhiteBox grid assets, sprites (Paper2D), effects, sounds) | Battle maps and their terrain grid, AI zone actors, camera, character sprites and animations | Partly. Byte-level edits only; new art needs the UE 4.27 editor (§9) |
@@ -69,11 +69,11 @@ A full mock battle script is about 250 lines, mostly data (`sq01_battle_01.lua`)
 | Tier | What | New UE assets? | Feasibility |
 |---|---|---|---|
 | **A. Re-script an existing battle** | Replace or append the `.lub` of an existing mock battle: new enemy lineup, positions, levels, drops, triggers, win conditions | No | **Easy.** Same technique as the Ch.1 test kit **[tested]** |
-| **B. New entry in the mock battle list** | `add_row` a `GOP_Quest_Info` + `GOP_Battle_Info` (+ text rows). Point `LevelName` at an existing `sq` level. In that level's script, branch on the native `GetCurrentQuestInfoId()` to run our setup instead | No | **Very likely.** All pieces exist (row-adding is proven). Needs a `StrProperty` edit in `build_mod` for text. Untested in-game |
-| **C. New wrapper level** (same environment, own script and AI zones) | Clone `Map/Story/sqXX/*.umap` under a new package name with a different `LuaScriptName`, and optionally a new WhiteBox asset | Cloned/renamed | **Medium.** Needs package renaming (an extension of `uasset_edit`) |
+| **B. New entry in the mock battle list** | `add_row` a `GOP_Quest_Info` + `GOP_Battle_Info` (+ text rows). Point `LevelName` at an existing `sq` level. In that level's script, branch on the native `GetCurrentQuestInfoId()` to run our setup instead | No | **Very likely.** All pieces exist (row-adding is proven). Text rows via `build_mod` `Str` edits. **Proven in-game** (below) |
+| **C. New wrapper level** (same environment, own script and AI zones) | Clone `Map/Story/sqXX/*.umap` under a new package name with a different `LuaScriptName`, and optionally a new WhiteBox asset | Cloned/renamed | **Medium.** A package clone (UAssetGUI rename, shipped as raw files) loads and its own `Battle_Info` row applies **[tested]**; its own script is untested |
 | **D. Brand-new map geometry** | New environment art + grid | Yes (UE editor) | **Hard**, see §9 |
 
-**Tier B is proven in-game (2026-11-16, `mods/mock_custom01`, "Gustadolph's Gambit").** Checklist for future custom battles:
+**Tier B is proven in-game (2026-11-16, a test mock battle, "Gustadolph's Gambit").** Checklist for future custom battles:
 - **Rows:** add `GOP_Quest_Info` + `GOP_Battle_Info` + text rows. Set `ClearFlag_Normal/Hard` to `""` unless you want to share vanilla clear flags.
 - **Script:** branch with `GetCurrentQuestInfoId()` and wrap `SetupInitialPositionAndUnit` / `SpawnEnemyAndNeutralUnit`. Mock battle levels have no AI zones, so units roam freely.
 - **AI:** mock battles leave `g_ActiveAIUnitFunction` nil, so set `g_ActiveAIUnitFunction = CallUnitAIFunc` or enemies won't use scripted skills **[tested]**.
@@ -278,7 +278,7 @@ Nobody in the community has made a new map. thuban9 (2022) moved units and added
 | Table dumps | `dump_tables.py` → `data/tables/` | ✔ |
 | WhiteBox grid view | `wbmap.py` (editor blocks) | ✔ (read-only) |
 | Baked grid (`bulkData`) decode/encode | — | todo (medium) |
-| Level package clone/rename (new wrapper levels) | — | todo (medium) |
+| Level package clone/rename (new wrapper levels) | UAssetGUI + `build_mod` raw files | ✔ (own script untested) |
 | AI-zone edits in umaps | — | todo (medium) |
 | New art / sprites / animations | UE editor | out of scope for now |
 
