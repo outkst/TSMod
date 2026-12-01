@@ -5,11 +5,17 @@
 --      [read: +ed40b0 applies that AttackParam's BuffEffectAtk]: STR/INT/DEF/MDF and DEX/AGI/LUK/SPD, level II, 2 turns;
 --   2. Landroi takes damage equal to his current HP (ApplyDamage) and the KO goes through the game's own
 --      "fell on his own turn" path (CheckTriggerHPZeroFromSlipDamage, else CheckHpZero; as OnPreStartActiveUnitCommandSelect).
--- Returns 0 so the action loop ends his turn. Gold codes (distinct from Dragan's 1/10/100/200/1000): +10000 buffs applied,
--- +20000 Landroi is down, +40000 Landroi still alive after the damage, +80000 error.
+-- Returns 0 so the action loop ends his turn. Each result and each error goes to TSMod_log.txt (mods/release_log).
 local TSMOD_HE_IDS = {["BATTLE_ABILITY_POWER_SHOOT_N008P"] = true, ["BATTLE_ABILITY_HEROIC_END_B_N008P"] = true}  -- B: Test 32 probe only
 local TSMOD_HE_UNIT = "UNIT_MASTER_CH_N008"
 local TSMOD_HE_SETS = {"BATTLE_ATTACKPARAM_HEROIC_END_A_N008P", "BATTLE_ATTACKPARAM_HEROIC_END_B_N008P"}
+local tsmod_he_env = getfenv(1)
+
+-- Writes a line to the release log (mods/release_log). Does nothing if that mod is not in the build.
+local function tsmod_he_log(...)
+  local f = rawget(tsmod_he_env, "TSMOD_RLOG")
+  if type(f) == "function" then pcall(f, ...) end
+end
 
 local function tsmod_he_resolve()
   for _, u in pairs(GetUnitNameList(ETeamIdTEAM_A) or {}) do
@@ -21,7 +27,7 @@ local function tsmod_he_resolve()
       if ok and p ~= nil then pcall(SpawnEffectMapGridCoord, "Buff000", p.X, p.Y, 0, 0, 1.0) end
     end
   end
-  AddGameMoney(10000)
+  tsmod_he_log("heroic end: buffs applied")
   -- Test 32: the skill's own attack may already have KO'd him through the normal damage path (then the game handles it).
   if IsBattleUnitDead(TSMOD_HE_UNIT) == true then return end
   local st = GetUnitStatus(TSMOD_HE_UNIT)
@@ -29,13 +35,13 @@ local function tsmod_he_resolve()
     ApplyDamage(TSMOD_HE_UNIT, st.Hp)
   end
   if IsBattleUnitDead(TSMOD_HE_UNIT) == true then
-    AddGameMoney(20000)
+    tsmod_he_log("heroic end: Landroi is down")
     RequestUpdatePlayerInfo()
     if CheckTriggerHPZeroFromSlipDamage(TSMOD_HE_UNIT) == false then
       CheckHpZero(TSMOD_HE_UNIT)
     end
   else
-    AddGameMoney(40000)
+    tsmod_he_log("heroic end: Landroi is alive after the damage")
   end
 end
 
@@ -44,8 +50,8 @@ function CheckTrapAndSlipAfterAction(activeUnit)
   local fire = activeUnit == TSMOD_HE_UNIT and l_SelectedAttackInfo ~= nil and TSMOD_HE_IDS[l_SelectedAttackInfo.InfoGopId] == true
   local r = tsmod_he_orig_after(activeUnit)
   if fire then
-    local ok = pcall(tsmod_he_resolve)
-    if not ok then pcall(AddGameMoney, 80000) end
+    local ok, err = pcall(tsmod_he_resolve)
+    if not ok then tsmod_he_log("heroic end: error", err) end
     return 0
   end
   return r
