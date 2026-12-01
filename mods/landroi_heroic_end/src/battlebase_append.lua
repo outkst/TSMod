@@ -29,7 +29,10 @@ local function tsmod_he_resolve()
   end
   tsmod_he_log("heroic end: buffs applied")
   -- The attack of the skill can KO Landroi through the usual damage path. Then the game does the KO procedure.
-  if IsBattleUnitDead(TSMOD_HE_UNIT) == true then return end
+  if IsBattleUnitDead(TSMOD_HE_UNIT) == true then
+    tsmod_he_log("heroic end: Landroi fell from the attack of the skill")
+    return
+  end
   local st = GetUnitStatus(TSMOD_HE_UNIT)
   if st ~= nil and st.Hp ~= nil and st.Hp > 0 then
     ApplyDamage(TSMOD_HE_UNIT, st.Hp)
