@@ -148,7 +148,11 @@ def _skip_parts_before_units(r, version):
     for _ in range(4): r.i32()
     for _ in range(6): r.f32()
     r.u8(); loc['s1'] = r.fstr(); loc['s2'] = r.fstr(); r.boolean(); loc['n1'] = r.fstr(); loc['n2'] = r.fstr()
-    r.i32(); r.boolean(); r.u8(); r.i32()
+    r.i32()
+    # A bool and a byte that version 0x39 saves have and version 0x34 saves do not have (saves of the user, 2026-12-01).
+    # The limit is the same as for the 2 'unused' maps below. Versions 0x35 to 0x38 are not examined.
+    if version > 0x38: r.boolean(); r.u8()
+    r.i32()
     loc['at'], loc['end'] = loc_at, r.p
     P['location'] = loc
     for _ in range(r.count()):                       # 0x60-byte records
