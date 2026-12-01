@@ -527,6 +527,7 @@ def recruit_now(save, T, uids, level, status):
         if save.s1[e + PARTY_STATE_AT] != 0: continue          # only never-joined units; "left" (2) is the story's call
         save.s1[e + PARTY_STATE_AT] = 1
         done.append(uid)
+    if not done: return []                                       # no change: no history line
     out = []
     for uid in done:
         info = save.unit_info(uid)
@@ -544,7 +545,7 @@ def recruit_now(save, T, uids, level, status):
         out.append((uid, old, new, cls))
     save.reparse()
     # The loop above writes the party byte directly. Without this line, Write to slot finds no change.
-    if done: save.dirty = True
+    save.dirty = True
     save.history.append((f"recruited {len(out)} base-game unit(s) now: " + ', '.join(u[15:] for u, *_ in out)
                          + (f", level {level}" if level else ''), status))
     return out

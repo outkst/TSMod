@@ -419,7 +419,7 @@ class App(MoreTabs):
         if not self.confirm_discard(): return
         try:
             self.save = model.Save(p); self.path = p
-        except Exception as e:
+        except (Exception, SystemExit) as e:   # tsunits.records stops with SystemExit on a file that it cannot parse
             messagebox.showerror(APP, f'Could not open {self.slot_name(p)}:\n{e}'); return
         self.lock_lbl.configure(text=('Slot 1: LOCKED' if self.safety.is_locked(p) else ''))
         self.refresh_all()
@@ -887,18 +887,33 @@ class App(MoreTabs):
             if not self.unlock_slot1(dst): return
         # If the file is open in the editor, open it again after the restore. Then the next Write does not put the
         # previous data back.
-        is_open = bool(self.path) and os.path.normcase(os.path.abspath(dst)) == os.path.normcase(os.path.abspath(self.path))
+        # realpath also follows symbolic links (for example, a Proton save folder on the Steam Deck).
+        is_open = bool(self.path) and (os.path.normcase(os.path.realpath(dst))
+                                       == os.path.normcase(os.path.realpath(self.path)))
         lose = ('\n\nThis file is open in the editor. Its edits that are not written yet will be discarded.'
                 if is_open and self.save and self.save.dirty else '')
         if not messagebox.askyesno(APP, f'Replace {model.SLOT_FILES.get(fn, fn)} in the save folder with the copy from '
                                         f'{os.path.basename(sel[0])}?\nThe current folder is backed up first.{lose}'):
             self.safety.slot1_unlocked = False; return
+        def stamp():
+            try:
+                st = os.stat(dst); return st.st_mtime_ns, st.st_size
+            except OSError:
+                return None
+        before = stamp()
         try:
             self.safety.restore(sel[0], fn, self.dir_var.get())
-            messagebox.showinfo(APP, 'Restored and verified.'); self.refresh_slots(); self.refresh_backups()
-            if is_open: self.save = None; self.open_path(dst)
+            messagebox.showinfo(APP, 'Restored and verified.')
         except Exception as e:
             messagebox.showerror(APP, str(e))
+        self.refresh_slots(); self.refresh_backups()
+        # Also after an error, if the file changed: the restore can stop after it replaced the file (SHA-256 check).
+        # If the file did not change (for example, the game was running), the edits in the editor stay.
+        if is_open and stamp() != before:
+            self.save = None; self.open_path(dst)
+            if not self.save:
+                self.status.configure(text=f'{self.slot_name(dst)} could not be opened after the restore. '
+                                           'Its previous data stays on the screen. Use Reload or open a different slot.')
 
     # ------------------------------------------------------------------------------------------ writing
     def unlock_slot1(self, path):
