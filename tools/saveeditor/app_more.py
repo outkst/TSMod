@@ -169,6 +169,11 @@ class MoreTabs:
                         'moves up to that level')
         if not r or not r[0]: return
         uids, like_game = r
+        # recruit_now skips units that already joined. Remove them here, so that no empty edit is made.
+        cand = set(story.recruit_candidates(self.save))
+        uids = [u for u in uids if u in cand]
+        if not uids:
+            self.status.configure(text='No change: all the selected characters are already in the party.'); return
         names = ', '.join(self.T.name_of(u) for u in uids)
         if not messagebox.askyesno(APP, f'Recruit {len(uids)} character(s) now?\n\n{names}\n\n'
                                         'Nothing is written until Write to slot (your save folder is backed up first).'):

@@ -237,6 +237,15 @@ def set_preview_title(save, title_id, subtitle_id):
     return True
 
 
+def worldmap_location(version):
+    """The world-map location block for a save of this format version (story_data.json worldmap_location_hex)."""
+    b = bytes.fromhex(_data()['worldmap_location_hex'])
+    # The template comes from a version 0x39 save. Its bytes [-9:-4] are the bool and the byte that
+    # model._skip_parts_before_units reads only when version > 0x38. Older saves do not have them, so remove them.
+    if version <= 0x38: b = b[:-9] + b[-4:]
+    return b
+
+
 def set_position(save, index, status, T=None):
     """Story warp to a marker point (module docstring). Applies warp_plan()."""
     from . import model
@@ -256,7 +265,7 @@ def set_position(save, index, status, T=None):
         except KeyError:
             pass
     L = save.parts['location']
-    save.splice(L['at'], L['end'], bytes.fromhex(_data()['worldmap_location_hex']), 'resume on the world map', status)
+    save.splice(L['at'], L['end'], worldmap_location(save.version), 'resume on the world map', status)
     if plan['title']:
         set_preview_title(save, *plan['title'])
     save.history.append((f"story warp to {plan['target']} ({plan['direction']}): markers {', '.join(plan['markers'])}; "
