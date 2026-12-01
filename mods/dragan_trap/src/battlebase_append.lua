@@ -1,4 +1,4 @@
--- [TSMod] Dragan bomb trap prototype (research pass item 3; TEST ONLY until the user approves a kit change).
+-- [TSMod] Dragan bomb trap: Blasting Charge, Ash Scholar level 14. The user approved it on 2026-11-19 (mod.json).
 -- Blasting Charge (BATTLE_ABILITY_BLASTING_CHARGE_N105P) = Steel Trap with its own trap actor (BP_ENV_co_TrapBomb_N105P:
 -- the Explosives' model, bomb blast effect + sound, bear-trap meshes hidden). The vanilla trigger still hits the stepper
 -- and ends their turn; this hook adds the blast. Facts used (docs/MECHANICS.md "Battle-hook natives"):
@@ -126,22 +126,29 @@ local function tsmod_sc_ignite(pos)
   tsmod_dt_log("dragan: sticky charge fire at", pos.X, pos.Y)
 end
 
+-- Examines 1 marked unit. Each unit has its own pcall: if a unit causes an error (for example, it left the battle),
+-- the check removes only that unit and logs the error 1 time. The other marked units continue.
+local function tsmod_sc_check_one(u, m)
+  local dead = IsBattleUnitDead(u) == true
+  if not dead and tsmod_sc_has(u) then
+    local p = GetActorMapGridLocation(u)            -- still carrying it: follow the bearer
+    if p ~= nil then m.X = p.X; m.Y = p.Y end
+    m.Hp = tsmod_sc_hp(u) or m.Hp
+  else
+    local hp = (not dead) and tsmod_sc_hp(u) or nil
+    TSMOD_STICKY[u] = nil
+    if dead or (hp ~= nil and m.Hp ~= nil and hp < m.Hp) then tsmod_sc_ignite(m) end
+  end
+end
+
 function TSModStickyCheck()
-  local ok, err = pcall(function()
-    for u, m in pairs(TSMOD_STICKY) do
-      local dead = IsBattleUnitDead(u) == true
-      if not dead and tsmod_sc_has(u) then
-        local p = GetActorMapGridLocation(u)            -- still carrying it: follow the bearer
-        if p ~= nil then m.X = p.X; m.Y = p.Y end
-        m.Hp = tsmod_sc_hp(u) or m.Hp
-      else
-        local hp = (not dead) and tsmod_sc_hp(u) or nil
-        TSMOD_STICKY[u] = nil
-        if dead or (hp ~= nil and m.Hp ~= nil and hp < m.Hp) then tsmod_sc_ignite(m) end
-      end
+  for u, m in pairs(TSMOD_STICKY) do
+    local ok, err = pcall(tsmod_sc_check_one, u, m)
+    if not ok then
+      TSMOD_STICKY[u] = nil
+      tsmod_dt_log("dragan: error in the sticky charge check, unit removed:", u, err)
     end
-  end)
-  if not ok then tsmod_dt_log("dragan: error in the sticky charge check", err) end
+  end
 end
 
 local tsmod_sc_orig_after = CheckTrapAndSlipAfterAction

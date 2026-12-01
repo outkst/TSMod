@@ -5,7 +5,9 @@ What it logs (and nothing else; the verbose test trace stays in mods/test_loggin
   - shops switched on by the unlock repair                    (mods/unlock_repair calls TSLOG);
   - Smuggle steps and refusals                                (mods/c_hooks' "smuggle..." TSLOG lines are forwarded);
   - the deploy screen's unit placements                       (ChangeSortieUnits, logged before the native runs, so the
-                                                               line is on disk even if the placement crashes).
+                                                               line is on disk even if the placement crashes);
+  - Heroic End and Dragan's 2 charges: each event and each     (mods/landroi_heroic_end and mods/dragan_trap call
+    Lua error                                                  TSMOD_RLOG directly).
 
 The file: TSMod_log.txt, opened by a relative name, so it lands in the game process's working folder. Which folder that
 is (likely TRIANGLE_STRATEGY/Binaries/Win64) is [inferred]: confirm in game before release. Capped at 256 KB: a full

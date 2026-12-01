@@ -259,7 +259,7 @@ Nobody in the community has made a new map. thuban9 (2022) moved units and added
 - Decrypt/encrypt: `tools/tssave.py`. Unit records: `tools/tsunits.py` (`list`, `inject`, `setstr`). Gold = int32 after the leader-name FString in s1.
 - Mod-made units live in the save. A save with a modded unit needs that mod installed to load safely.
 - `ContinueSaveData` / `AutoSaveData` are rewritten by any test run.
-- Debugging without logs: have Lua call `AddGameMoney(code)` and read the gold from the save.
+- Logs: the TSMod Lua code writes its events and its Lua errors to `TSMod_log.txt` with `TSMOD_RLOG` (`mods/release_log`). Do not use `AddGameMoney` as a test signal in a release, because the player keeps the gold.
 
 ---
 
@@ -372,9 +372,9 @@ Nobody in the community has made a new map. thuban9 (2022) moved units and added
 - **Custom trap marker [tested]:** `SET_TRAP`'s `FNameParam1` names the ghost unit, whose model comes from `UnitActor`.
   - Give a trap its own ghost unit (a `GOP_Unit_Master` copy) plus a `unit_actor` entry (`tools/unit_actor.py`).
   - Only use blueprints with the `NeweraMapGimmickObject` parent; `NeweraSuperBombGimmick` brings the countdown, defuse and explode interrupt.
-  - ~~Dragan's Blasting Charge uses the Aelfric Blast Crystal (`BP_ENV_co_MagicBomb`).~~ Tried; it changed nothing visible (see the correction below). Blasting Charge was then dropped for Sticky Charge.
+  - ~~Dragan's Blasting Charge uses the Aelfric Blast Crystal (`BP_ENV_co_MagicBomb`).~~ Tried; it changed nothing visible (see the correction below). Blasting Charge then got its own trap actor (`BP_ENV_co_TrapBomb_N105P`, `mods/dragan_trap`).
   - On trigger, a trap's "trigger effect" runs with the trap owner as attacker. An area there centres on the owner.
-  - For an area blast use a status: Blasting Charge v3 plants a copy of In Due Course's time bomb.
+  - For the area blast, the release uses Lua: the `activationTrap` hook in `mods/dragan_trap` applies damage to each enemy near the trap.
   - **Correction:** the ghost-unit model change did nothing visible.
     - The visible placed trap is the trap actor named by `FNameParam2` (`ActorAssetTable` → `BP_ENV_co_TrapDamage`; C++ `TrapBase`/`DamageTrap`, skeletal bear-trap mesh plus a destructible mesh). It persists with save data and team, and plays the snap.
     - Bomb and crystal models are static meshes, so the visible trap can only be swapped by authoring a new `DamageTrap` blueprint (Unreal editor with stub classes; not set up). **Update 2026-11-18:** a cooked-asset route without the editor (clone `BP_ENV_co_TrapDamage` with UAssetGUI, swap particles and sound, shrink meshes) is [untested].

@@ -6,7 +6,7 @@
 --   2. Landroi takes damage equal to his current HP (ApplyDamage) and the KO goes through the game's own
 --      "fell on his own turn" path (CheckTriggerHPZeroFromSlipDamage, else CheckHpZero; as OnPreStartActiveUnitCommandSelect).
 -- Returns 0 so the action loop ends his turn. Each result and each error goes to TSMod_log.txt (mods/release_log).
-local TSMOD_HE_IDS = {["BATTLE_ABILITY_POWER_SHOOT_N008P"] = true, ["BATTLE_ABILITY_HEROIC_END_B_N008P"] = true}  -- B: Test 32 probe only
+local TSMOD_HE_IDS = {["BATTLE_ABILITY_POWER_SHOOT_N008P"] = true}
 local TSMOD_HE_UNIT = "UNIT_MASTER_CH_N008"
 local TSMOD_HE_SETS = {"BATTLE_ATTACKPARAM_HEROIC_END_A_N008P", "BATTLE_ATTACKPARAM_HEROIC_END_B_N008P"}
 local tsmod_he_env = getfenv(1)
@@ -28,7 +28,7 @@ local function tsmod_he_resolve()
     end
   end
   tsmod_he_log("heroic end: buffs applied")
-  -- Test 32: the skill's own attack may already have KO'd him through the normal damage path (then the game handles it).
+  -- The attack of the skill can KO Landroi through the usual damage path. Then the game does the KO procedure.
   if IsBattleUnitDead(TSMOD_HE_UNIT) == true then return end
   local st = GetUnitStatus(TSMOD_HE_UNIT)
   if st ~= nil and st.Hp ~= nil and st.Hp > 0 then
