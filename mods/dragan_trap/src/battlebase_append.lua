@@ -4,8 +4,8 @@
 -- and ends their turn; this hook adds the blast. Facts used (docs/MECHANICS.md "Battle-hook natives"):
 --   activationTrap(stepperName) runs trap triggers; ApplyDamage(unit, amount) deals flat damage to a battle unit;
 --   StartFire(x, y) lights burnable tiles; GetUnitStatus(u) has Hp/PercentHp; GetUnitNameList(ETeamIdTEAM_B) = enemies.
--- Placements are remembered per battle (the Lua state resets on level load). Each event and each error goes to
--- TSMod_log.txt (mods/release_log).
+-- Placements are remembered per battle (the Lua state resets on level load). Each event and each error of a hook
+-- goes to TSMod_log.txt (mods/release_log). The hooks ignore errors in single effect, damage, and fire calls.
 TSMOD_BOMB_TRAPS = TSMOD_BOMB_TRAPS or {}
 local TSMOD_BC_ID = "BATTLE_ABILITY_BLASTING_CHARGE_N105P"
 local TSMOD_BC_UNIT = "UNIT_MASTER_CH_N105"
@@ -75,14 +75,17 @@ end
 -- The time-bomb blast is status-executed and applies no terrain effects [tested, Tests 19-20], so Lua does it:
 --   1. After Dragan throws Sticky Charge (BATTLE_ABILITY_BOOBY_TRAP_N105P), remember every unit that now carries
 --      the DELAY_DAMAGE status (EStatusEffect 34) [read: exe enum], with its tile and HP.
---   2. At several points in the turn flow (after auto-attacks, after damage, at turn start and turn end), check each
+--   2. At several points in the turn flow (after an action, after auto-attacks, after damage, at turn start and turn
+--      end), check each
 --      marked unit. Detonated = the status is gone AND (the unit is dead OR its HP dropped). Then StartFire on its last
 --      tile and the 4 neighbours (StartFire only lights burnable tiles [read]). Status gone without HP loss = defused.
 -- The blast path is [inferred]: AutoAttackImpl -> DamageUnitsTrigger; the polling covers either path.
--- Each event and each error goes to TSMod_log.txt (mods/release_log).
+-- Each event and each error of the check goes to TSMod_log.txt (mods/release_log). The check ignores errors in
+-- single fire calls.
 TSMOD_STICKY = TSMOD_STICKY or {}
 local TSMOD_SC_ID = "BATTLE_ABILITY_BOOBY_TRAP_N105P"
 local TSMOD_SC_STATUS = EStatusEffectDELAY_DAMAGE or 34
+local TSMOD_SC_MAX_ERR = 3   -- errors in sequence before the check removes a unit
 
 local function tsmod_sc_has(u)
   local ok, r = pcall(IsStatusEffectTriggered, u, TSMOD_SC_STATUS)
@@ -112,9 +115,11 @@ local function tsmod_sc_mark_targets()
   end
   for u, _ in pairs(names) do
     if IsBattleUnitDead(u) == false and tsmod_sc_has(u) then
-      local p = GetActorMapGridLocation(u)
-      TSMOD_STICKY[u] = {X = p.X, Y = p.Y, Hp = tsmod_sc_hp(u)}
-      tsmod_dt_log("dragan: sticky charge on", u)
+      local okp, p = pcall(GetActorMapGridLocation, u)
+      if okp and p ~= nil then
+        TSMOD_STICKY[u] = {X = p.X, Y = p.Y, Hp = tsmod_sc_hp(u)}
+        tsmod_dt_log("dragan: sticky charge on", u)
+      end
     end
   end
 end
@@ -126,27 +131,49 @@ local function tsmod_sc_ignite(pos)
   tsmod_dt_log("dragan: sticky charge fire at", pos.X, pos.Y)
 end
 
--- Examines 1 marked unit. Each unit has its own pcall: if a unit causes an error (for example, it left the battle),
--- the check removes only that unit and logs the error 1 time. The other marked units continue.
+-- Examines 1 marked unit. If a read of the tile or of the HP fails, the function keeps the entry and returns
+-- false and the error. The entry keeps the last known tile and HP. Else the function returns true.
 local function tsmod_sc_check_one(u, m)
   local dead = IsBattleUnitDead(u) == true
   if not dead and tsmod_sc_has(u) then
-    local p = GetActorMapGridLocation(u)            -- still carrying it: follow the bearer
+    local okp, p = pcall(GetActorMapGridLocation, u)  -- the unit has the charge: follow the unit
+    if not okp then return false, p end
     if p ~= nil then m.X = p.X; m.Y = p.Y end
-    m.Hp = tsmod_sc_hp(u) or m.Hp
+    local okh, hp = pcall(tsmod_sc_hp, u)
+    if not okh then return false, hp end
+    m.Hp = hp or m.Hp
   else
-    local hp = (not dead) and tsmod_sc_hp(u) or nil
+    local hp = nil
+    if not dead then
+      local okh, h = pcall(tsmod_sc_hp, u)
+      if not okh then return false, h end
+      hp = h
+    end
     TSMOD_STICKY[u] = nil
-    if dead or (hp ~= nil and m.Hp ~= nil and hp < m.Hp) then tsmod_sc_ignite(m) end
+    if dead or (hp ~= nil and m.Hp ~= nil and hp < m.Hp) then
+      tsmod_sc_ignite(m)
+    else
+      tsmod_dt_log("dragan: sticky charge defused on", u)
+    end
   end
+  return true
 end
 
+-- Examines each marked unit in its own pcall. The other marked units continue after an error.
+-- An error does not remove the entry immediately. After TSMOD_SC_MAX_ERR errors in sequence for 1 unit,
+-- the check removes the entry and logs the error 1 time. A check without an error sets the count to 0.
 function TSModStickyCheck()
   for u, m in pairs(TSMOD_STICKY) do
-    local ok, err = pcall(tsmod_sc_check_one, u, m)
-    if not ok then
-      TSMOD_STICKY[u] = nil
-      tsmod_dt_log("dragan: error in the sticky charge check, unit removed:", u, err)
+    local ok, good, err = pcall(tsmod_sc_check_one, u, m)
+    if not ok then err = good end
+    if ok and good then
+      m.Err = 0
+    else
+      m.Err = (m.Err or 0) + 1
+      if m.Err >= TSMOD_SC_MAX_ERR then
+        TSMOD_STICKY[u] = nil
+        tsmod_dt_log("dragan: error in the sticky charge check, unit removed:", u, err)
+      end
     end
   end
 end

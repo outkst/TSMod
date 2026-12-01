@@ -1,11 +1,14 @@
 
 -- [TSMod] Landroi: Heroic End (user, 2026-11-19; mods/landroi_last_breath_proposal.md).
--- A 0-TP self-cast weapon skill (BATTLE_ABILITY_POWER_SHOOT_N008P) that does nothing on its own. After it resolves:
+-- A 0-TP self-cast weapon skill (BATTLE_ABILITY_POWER_SHOOT_N008P). The attack of the skill hits Landroi for 100% of
+-- his max HP. Thus the game usually KOs him through the usual damage path. After the skill resolves:
 --   1. every living ally (team A, not Landroi) gets two buff sets via AddBuffDebuffToUnit(unit, attackParamId)
 --      [read: +ed40b0 applies that AttackParam's BuffEffectAtk]: STR/INT/DEF/MDF and DEX/AGI/LUK/SPD, level II, 2 turns;
---   2. Landroi takes damage equal to his current HP (ApplyDamage) and the KO goes through the game's own
+--   2. If Landroi is still alive, he takes damage equal to his current HP (ApplyDamage). This is only a fallback.
+--      The fallback KO goes through the game's own
 --      "fell on his own turn" path (CheckTriggerHPZeroFromSlipDamage, else CheckHpZero; as OnPreStartActiveUnitCommandSelect).
--- Returns 0 so the action loop ends his turn. Each result and each error goes to TSMod_log.txt (mods/release_log).
+-- Returns 0 so the action loop ends his turn. Each result goes to TSMod_log.txt (mods/release_log): the buffs, the
+-- KO by the attack of the skill, the fallback KO, and each error.
 local TSMOD_HE_IDS = {["BATTLE_ABILITY_POWER_SHOOT_N008P"] = true}
 local TSMOD_HE_UNIT = "UNIT_MASTER_CH_N008"
 local TSMOD_HE_SETS = {"BATTLE_ATTACKPARAM_HEROIC_END_A_N008P", "BATTLE_ATTACKPARAM_HEROIC_END_B_N008P"}

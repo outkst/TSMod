@@ -1,6 +1,6 @@
 {
  "name": "TSMod_Landroi_HeroicEnd",
- "note": "Landroi's weapon skill Heroic End (user, 2026-11-19; mods/landroi_last_breath_proposal.md). The ability row (BATTLE_ABILITY_POWER_SHOOT_N008P, in recruit_landroi_full) does nothing itself. This mod adds 8 two-turn level-II buffs (copies of B_*_UP_II_M), two BuffEffectAtk sets and two AttackParams that carry them, and the BattleBase Lua that applies both sets to every living ally with AddBuffDebuffToUnit and then KOs Landroi through the game's own fall-on-own-turn path.",
+ "note": "Landroi's weapon skill Heroic End (user, 2026-11-19; mods/landroi_last_breath_proposal.md). The ability row (BATTLE_ABILITY_POWER_SHOOT_N008P, in recruit_landroi_full) has its own attack: a hit on Landroi for 100% of his max HP, so the game usually KOs him. This mod adds 8 two-turn level-II buffs (copies of B_*_UP_II_M), two BuffEffectAtk sets and two AttackParams that carry them, and the BattleBase Lua that applies both sets to every living ally with AddBuffDebuffToUnit. If Landroi is still alive, the Lua applies damage equal to his HP as a fallback and KOs him through the game's own fall-on-own-turn path. The Lua writes its results and errors only through mods/release_log (TSMod_log.txt). Thus a build without release_log shows no errors.",
  "lua_append": {
   "src/battlebase_append.lua": "Newera_Handling/Battle/BattleBase"
  },
