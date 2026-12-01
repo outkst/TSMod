@@ -220,8 +220,9 @@ if __name__ == '__main__':
     # build_mod.py <mod_dir> [<mod_dir> ...] [--name NAME] [--out DIR]
     # The log prints text from the game tables. On Windows, output to a file uses cp1252, and some characters of the
     # game text stop the build with UnicodeEncodeError. UTF-8 output prevents this.
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, 'reconfigure'): stream.reconfigure(encoding='utf-8', errors='replace')
+    # stderr keeps 'backslashreplace', so that a traceback shows the code of each character that is not correct.
+    for stream, errs in ((sys.stdout, 'replace'), (sys.stderr, 'backslashreplace')):
+        if hasattr(stream, 'reconfigure'): stream.reconfigure(encoding='utf-8', errors=errs)
     args = sys.argv[1:]; name = out = None
     if '--name' in args: i = args.index('--name'); name = args[i + 1]; del args[i:i + 2]
     if '--out' in args: i = args.index('--out'); out = os.path.abspath(args[i + 1]); del args[i:i + 2]
