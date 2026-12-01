@@ -543,6 +543,8 @@ def recruit_now(save, T, uids, level, status):
             if T is not None: features.learn_all(save, T, uid, status)
         out.append((uid, old, new, cls))
     save.reparse()
+    # The loop above writes the party byte directly. Without this line, Write to slot finds no change.
+    if done: save.dirty = True
     save.history.append((f"recruited {len(out)} base-game unit(s) now: " + ', '.join(u[15:] for u, *_ in out)
                          + (f", level {level}" if level else ''), status))
     return out
