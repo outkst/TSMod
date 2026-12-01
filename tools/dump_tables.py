@@ -14,7 +14,7 @@ PREFIX = 'TRIANGLE_STRATEGY/Content/Newera/Data/DataTables/'
 
 flt = sys.argv[1] if len(sys.argv) > 1 else ''
 pak = tspak.Pak(GAME_PAK)
-lst = [l.strip() for l in open(os.path.join(ROOT, 'pak_filelist.txt'), encoding='utf-8')]
+lst = pak.files.keys()
 tables = sorted({l[len(PREFIX):-7] for l in lst if l.startswith(PREFIX) and l.endswith('.uasset') and '/' not in l[len(PREFIX):]})
 out = os.path.join(ROOT, 'data', 'tables'); os.makedirs(out, exist_ok=True)
 summary = {}

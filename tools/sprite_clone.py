@@ -23,8 +23,9 @@ FBO = 'TRIANGLE_STRATEGY/Content/Newera/Data/FlipbookOutput/'
 RANKS = ('DEFAULT', 'MIDDLE', 'HIGH')
 
 
-def _files():
-    return [l.strip() for l in open(os.path.join(ROOT, 'pak_filelist.txt'), encoding='utf-8')]
+def _files(pak):
+    """Returns the paths of all files in the game pak."""
+    return pak.files.keys()
 
 
 def _write(stage, path, ua, ue):
@@ -37,7 +38,7 @@ def apply_to_stage(entries, stage, pak=None):
     if pak is None:
         import tspak
         pak = tspak.Pak(paths.game_pak())
-    files = set(f[:-7] for f in _files() if f.endswith('.uasset') and f.startswith(FBO))
+    files = set(f[:-7] for f in _files(pak) if f.endswith('.uasset') and f.startswith(FBO))
     made = []
     for e in entries:
         c = e['char']
@@ -45,7 +46,7 @@ def apply_to_stage(entries, stage, pak=None):
             CH = 'TRIANGLE_STRATEGY/Content/Newera/Character/'
             src_dir = f"{CH}{c}/{e['frames_from']}/Frames/"
             dst_dir = f"{CH}{c}/{e['to_folder'] + '/' if e['to_folder'] else ''}Frames/"
-            all_ch = set(f[:-7] for f in _files() if f.endswith('.uasset') and f.startswith(CH))
+            all_ch = set(f[:-7] for f in _files(pak) if f.endswith('.uasset') and f.startswith(CH))
             srcs = sorted(f for f in all_ch if f.startswith(src_dir) and f.split('/')[-1].startswith(e.get('only', '')))
             g = lambda p: '/Game/' + p.split('Content/', 1)[1]
             for s_ in srcs:
