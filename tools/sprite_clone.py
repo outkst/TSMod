@@ -24,7 +24,7 @@ RANKS = ('DEFAULT', 'MIDDLE', 'HIGH')
 
 
 def _files(pak):
-    """Returns the paths of all files in the game pak."""
+    """Returns the paths of all files in the given pak (the vanilla game pak for each caller at this time)."""
     return pak.files.keys()
 
 
