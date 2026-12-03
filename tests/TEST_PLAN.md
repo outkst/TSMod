@@ -14,18 +14,19 @@ This plan gives the unit tests of the save editor (`tools/saveeditor`) and the s
 To run all tests, do these steps:
 
 1. Install Python 3.11 or a subsequent version, and `pytest`.
-2. Optional: copy your saves into `tests/saves/`. The file `tests/saves/README.md` tells where the game keeps the saves. To use a different folder, set `TSMOD_TEST_SAVES`.
+2. Optional: copy your saves into `tests/saves/`. The tests also read the 2 saves in `tests/fixtures/saves/`. The file `tests/saves/README.md` tells where the game keeps the saves. To use a different folder, set `TSMOD_TEST_SAVES`.
 3. In the root folder of the repository, type `python -m pytest`.
 
 The tests use these markers:
 
 | Marker | The test must have | If it is not available |
 |---|---|---|
-| `saves` | Saves in `TSMOD_TEST_SAVES`, or in `tests/saves/` if that variable has no value. | The test does not run. |
+| `saves` | Saves in `TSMOD_TEST_SAVES`. If that variable has no value, saves in `tests/saves/` and `tests/fixtures/saves/`. | The test does not run. If `TSMOD_TEST_SAVES` gives a folder that is not there, each save test gives a test error. |
 | `gamedata` | The game pak, from `TSMOD_EDITOR_PAKS` or the installed game. | The test does not run. |
 | `lua` | Lua 5.1 in `tools/lua51/` or in `TSMOD_LUA51`. The values `none`, `off`, and an empty value stop the Lua tests. | The test does not run. If `TSMOD_LUA51` gives a path with no file, each Lua test gives a test error. |
+| Tk (not a marker) | A Tk display for the App tests. | The test does not run. If `TSMOD_REQUIRE_TK` has a value (not empty and not `0`), each App test gives a test error. CI sets `TSMOD_REQUIRE_TK=1`. |
 
-Before a change, the tests write a copy of each save to a temporary folder. The tests do not write to the save folder. No save file goes into git.
+Before a change, the tests write a copy of each save to a temporary folder. The tests do not write to the save folder. Only the 2 saves in `tests/fixtures/saves/` are in git.
 
 ## Defects
 
@@ -87,6 +88,7 @@ The requirements come from the code, the docstrings, and the README of the save 
 - **REQ-SE-38**: `warp_plan` and `forward_plan` change nothing. `warp_plan` gives the direction and the status of a warp. `forward_plan` gives the path from the current point to the target. `forward_jump` moves the save to the target, and the result parses again. A point that is not a marker gives `ValueError`.
 - **REQ-SE-39**: `point_kind`, `chapter_no`, and `recommended_level` give the documented results for each type of point.
 - **REQ-SE-40**: `tssave.parse` reads the header fields after the 4 bytes `GVAS`, also with `python -O` (DEFECT-SE-4).
+- **REQ-SE-41**: "Add TSMod recruits" writes correct unit records on version `0x34` saves and on version `0x39` saves. The file parses again with the same records.
 
 ### Equivalence classes and boundary values
 
@@ -141,10 +143,13 @@ These test doubles replace the external systems:
 
 ### Test data and independence
 
-- The game saves come from the folder in `TSMOD_TEST_SAVES`, or from `tests/saves/` if that variable has no value. A session fixture reads each file 1 time. It gets the version from the decrypted header, not from the file name. Each test writes a copy to its `tmp_path`. No test writes to the folder of the user.
+- The game saves come from the folder in `TSMOD_TEST_SAVES`. If that variable has no value, they come from `tests/saves/` and from the 2 saves in `tests/fixtures/saves/`. A session fixture reads each file 1 time. It gets the version from the decrypted header, not from the file name. Each test writes a copy to its `tmp_path`. No test writes to the folder of the user.
 - If the folder in `TSMOD_TEST_SAVES` has save files (not SystemData), but no file gives a version, the catalog fixture gives a failure, not a skip. A skip in this condition can hide a defect in the decrypt.
+- If `TSMOD_TEST_SAVES` gives a folder that is not there, the catalog fixture gives a failure, not a skip. The value is incorrect, and a skip can hide that error. An empty value uses the default folders.
+- If 2 save folders have a file with the same bytes, the catalog keeps 1 copy. The fixture compares the SHA-256 values of the files.
 - Slot 1 (`SaveData_0`) is not in the catalog. The safety code locks it.
 - The App tests use 1 hidden Tk root for each module. Each test makes a new App on it. The teardown removes the widgets and the pending callbacks. A new `tk.Tk()` for each test sometimes gave errors on Windows.
+- If Tk has no display, the App tests do not run. If `TSMOD_REQUIRE_TK` has a value (not empty and not `0`), the Tk root fixture gives a failure, not a skip. Thus, CI cannot skip the App tests when its display setup has a defect.
 - The tests are satisfactory in the usual order and in the opposite order.
 
 ### Tests
@@ -235,6 +240,7 @@ This table shows each test. The marker column shows what the test must have. A t
 | SE-STORY-26 | `forward_plan` to the next forward target. (`test_forward_plan_next_target_path_and_no_change`) | A copy of a game save. The next forward target has no necessary selection. | `forward_plan(save, target)` | The path starts at the current story point and stops at the target. No change | REQ-SE-38 | saves |
 | SE-STORY-27 | `forward_plan` to an earlier point gives `ValueError`. (`test_forward_plan_earlier_target_raises`) | a copy of a game save with an earlier marker point | `forward_plan(save, earlier index)` | `ValueError`. No change | REQ-SE-38 | saves |
 | SE-STORY-28 | `forward_jump` moves the save to the target. (`test_forward_jump_sets_anchor_and_round_trips`) | A copy of a game save. The next forward target has no necessary selection. | `forward_jump(save, target, {}, DANGER)` | `SCENARIO_ANCHOR` is the target, dirty, a `forward jump` history line. The same `SCENARIO_ANCHOR` after an encode and a parse | REQ-SE-38 | saves |
+| SE-REC-1 | "Add TSMod recruits" writes records that parse again. (`test_add_recruits_round_trips`, versions `0x34` and `0x39`) | A copy of a save of the version, with no recruit records. The game tables with the TSMod pak. | the add of each recruit, an encode, a write, and a new parse | The unit count agrees. `tsunits` finds the same records. Each recruit has the same record bytes, its class, and its weapon. No new Dangerous result | REQ-SE-41 | saves, gamedata |
 | SE-SAFE-1 | backup makes a copy of each file of the save folder and writes a manifest with the SHA-256 of each. (`test_backup_copies_every_file_with_manifest`) | a save folder with 2 files | `backup(folder, 'reason')` | a folder with the 2 files (same bytes) and `manifest.json` with the cause and the hashes | REQ-SE-15 | None |
 | SE-SAFE-2 | 2 backups in the same second go to 2 different folders. (`test_backup_twice_in_same_second_gives_2_folders`) | an empty backup folder | 2 calls of backup, one directly after the other | 2 different paths, and `list_backups` lists 2 | REQ-SE-15 | None |
 | SE-SAFE-3 | a pinned backup has `'-pin'` in its name, and `list_backups` marks it pinned. (`test_backup_pinned_name_and_flag`) | none | `backup(folder, 'manual', pin=True)` | the name ends with `'-pin'` (or `'-pin_<n>'`), pinned `True` | REQ-SE-15 | None |
@@ -346,6 +352,7 @@ This table shows the tests for each requirement.
 | REQ-SE-38 | SE-STORY-23, SE-STORY-24, SE-STORY-25, SE-STORY-26, SE-STORY-27, SE-STORY-28 |
 | REQ-SE-39 | SE-STORY-20, SE-STORY-21, SE-STORY-22 |
 | REQ-SE-40 | SE-MODEL-54 |
+| REQ-SE-41 | SE-REC-1 |
 
 # Part 2: Lua hooks
 

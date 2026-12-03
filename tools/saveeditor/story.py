@@ -3,9 +3,9 @@
 The save keeps the story position in the script variable SCENARIO_ANCHOR: an index into the game's
 EScenarioAnchor enum (486 story points, SA_<chapter part>_<point>). Loading a save never runs the game's
 story-progress code: the game resumes the saved level, and the world map shows the marker lists **stored in the save**.
-So changing the anchor alone does nothing [tested 2026-11-21, Tests 43-43c].
+So changing the anchor alone does nothing [tested 2026-11-21].
 
-The warp below (rebuilt 2026-11-22) is the recipe that worked in game (Test 43c, slot 3 v4: right before the Ch.17
+The warp below (rebuilt 2026-11-22) is the recipe that worked in game (tested on a save right before the Ch.17
 regiment split):
   1. SCENARIO_ANCHOR = the target story point;
   2. both stored world-map marker lists: the story markers replaced by the target's markers (+ its follow-event
@@ -17,7 +17,7 @@ regiment split):
      game's own warp keeps it;
   5. the load-screen title (cosmetic; the game rewrites it on its next save).
 Only story points with their own world-map marker can be targets: points that play on their own (auto events,
-narration, no-world) give an empty map (Test 43c soft lock). Data: story_data.json (make_story_data.py).
+narration, no-world) give an empty map (a soft lock in a test). Data: story_data.json (make_story_data.py).
 The party, items and unit availability are not changed: going back keeps everyone who has joined; going forward skips
 the story's joins, events and flags (Dangerous).
 """
@@ -274,7 +274,7 @@ def set_position(save, index, status, T=None):
 
 
 # ------------------------------------------------------------------------------------------------ forward jump
-# Research 2026-11-22 (mods/TESTING.md "Forward story jump"). Going forward, the plain warp above skips everything the
+# Research 2026-11-22. Going forward, the plain warp above skips everything the
 # story does in between. forward_plan() replays what can be read from the game's scripts along the chosen path:
 #   - branch points: a story point whose next list starts with a script variable (the 12 votes, and the exploration
 #     outcomes MS10B_H01_RESERCH_01_SUCCESS / MS11_X21_RESEARCH_01_SUCCESS / ...) continues with next[value]

@@ -1,8 +1,8 @@
 """Generate mods/cut_battles/src/*_append.lua (run from anywhere: .venv/Scripts/python mods/cut_battles/make_lua.py).
 
-Test 41 [tested]: Roland's duel crashed inside the SpawnUnit native (+f1e890 -> ... +db353d, null +0x70) and the Roselle
+Tested in game: Roland's duel crashed inside the SpawnUnit native (+f1e890 -> ... +db353d, null +0x70) and the Roselle
 draft hung on the loading screen; the Lua log got no further than BattleBase loading in either.
-Test 41b changes:
+Changes after that test:
 - Party (growth) units are spawned under their unit master id as the unit name: every shipped SpawnUnit/CreateUnitData of a
   UNIT_MASTER_CH_P0xx does that; only the never-shipped cut scripts used "P002"/"P003"/"P004"/"P016" [inferred cause].
   Talk/AI calls in the original scripts that still say "P002" etc. are mapped to the master id.
@@ -81,7 +81,7 @@ TRACE = '''  for _, fn in ipairs({"SetupInitialPositionAndUnit_Implementation", 
   end
   tsmod_cut_trace(ClassBattleBase, "SetupInitialPositionAndUnit_Implementation")
   tsmod_cut_trace(ClassBattleBase, "SetupEventTriggers_Implementation")
-  -- Test 41c: the Roselle draft never reaches setup. Log the steps before it: the C++ "setup start" trigger, the
+  -- Tested in game: the Roselle draft never reaches setup. Log the steps before it: the C++ "setup start" trigger, the
   -- preparation start, and the map-time/weather/wind natives it calls first.
   local env = getfenv(1)
   for _, name in ipairs({"OnBattleSetupStart", "OnBattleSetupResume", "StartBattlePreparation", "GetGopBattleMapCfg",

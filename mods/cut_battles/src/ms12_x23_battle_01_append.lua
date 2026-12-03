@@ -72,7 +72,7 @@ if tsmod_cut_on then
   end
   tsmod_cut_trace(ClassBattleBase, "SetupInitialPositionAndUnit_Implementation")
   tsmod_cut_trace(ClassBattleBase, "SetupEventTriggers_Implementation")
-  -- Test 41c: the Roselle draft never reaches setup. Log the steps before it: the C++ "setup start" trigger, the
+  -- Tested in game: the Roselle draft never reaches setup. Log the steps before it: the C++ "setup start" trigger, the
   -- preparation start, and the map-time/weather/wind natives it calls first.
   local env = getfenv(1)
   for _, name in ipairs({"OnBattleSetupStart", "OnBattleSetupResume", "StartBattlePreparation", "GetGopBattleMapCfg",

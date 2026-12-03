@@ -1,13 +1,15 @@
 """Fixtures for the save editor tests.
 
 Game saves come from the folder in the `TSMOD_TEST_SAVES` environment variable. If the variable has no value, they
-come from `tests/saves/` (see `tests/saves/README.md`). The tests do not write to that folder: a session fixture
-reads each file 1 time, and each test gets a copy in its `tmp_path`. If the folder has no saves, pytest skips the
-tests that use saves.
+come from `tests/saves/` (local copies, see `tests/saves/README.md`) and from `tests/fixtures/saves/` (2 saves in
+git, 1 of version 0x34 and 1 of version 0x39). The tests do not write to these folders: a session fixture reads
+each file 1 time, and each test gets a copy in its `tmp_path`. If the folders have no saves, pytest skips the
+tests that use saves. If `TSMOD_TEST_SAVES` gives a folder that is not there, these tests fail.
 
 Game data (the pak files) comes from `TSMOD_EDITOR_PAKS` or from the installed game (`tools/local_paths.json`).
 If there is no pak folder, pytest skips the tests that use game data.
 """
+import hashlib
 import os
 import struct
 
@@ -49,42 +51,61 @@ def _game_data_version(data):
     return struct.unpack_from('<H', plain, 4)[0]
 
 
-# The default save folder: tests/saves/. Git ignores the save files in it.
-DEFAULT_SAVES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'saves')
+TESTS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The default save folders. Git ignores the save files in tests/saves/. tests/fixtures/saves/ has 2 saves in git.
+DEFAULT_SAVES_DIRS = (os.path.join(TESTS_DIR, 'saves'), os.path.join(TESTS_DIR, 'fixtures', 'saves'))
 
 
-def _test_saves_dir():
-    """The folder in `TSMOD_TEST_SAVES`, else `tests/saves/`. An empty string if the folder is not there."""
-    d = os.environ.get('TSMOD_TEST_SAVES', '') or DEFAULT_SAVES_DIR
-    return d if os.path.isdir(d) else ''
+def _test_saves_dirs():
+    """The folder in `TSMOD_TEST_SAVES`, else the default folders that are there.
+
+    If `TSMOD_TEST_SAVES` gives a folder that is not there, the function gives a failure, not a skip. The value is
+    incorrect, and a skip can hide that error. An empty value uses the default folders.
+    """
+    env = os.environ.get('TSMOD_TEST_SAVES', '')
+    if env:
+        if not os.path.isdir(env):
+            pytest.fail(f'TSMOD_TEST_SAVES={env!r}: that folder does not exist. Set TSMOD_TEST_SAVES to a folder '
+                        'with saves, or remove the value to use tests/saves/ and tests/fixtures/saves/.',
+                        pytrace=False)
+        return [env]
+    return [d for d in DEFAULT_SAVES_DIRS if os.path.isdir(d)]
 
 
 @pytest.fixture(scope='session')
 def save_catalog():
-    """All game-data saves in the save folder (`TSMOD_TEST_SAVES` or `tests/saves/`), as `SaveFile` objects in the sequence of their names.
+    """All game-data saves in the save folders, as `SaveFile` objects in the sequence of their names.
 
-    The fixture only reads the game folder. The version comes from the decrypted header (`tssave`). It does not
+    The fixture only reads the save folders. If 2 folders have the same bytes, the catalog keeps 1 copy. The version comes from the decrypted header (`tssave`). It does not
     come from the file name or from `model.Save`, which parses the full file. Thus, a defect in the parser causes
     test failures, and does not remove the saves from the catalog. The catalog does not include slot 1
     (`SaveData_0`), because the tests must not change that save.
     If the folder has save files (not `SystemData`), but no file gives a version, the fixture gives a failure.
     A skip in that condition can hide a defect in the decrypt.
     """
-    src = _test_saves_dir()
-    if not src:
+    dirs = _test_saves_dirs()
+    if not dirs:
         pytest.skip('no save folder: put copies of saves in tests/saves/ or set TSMOD_TEST_SAVES')
+    src = ', '.join(dirs)
     out = []
     candidates = []
-    for name in sorted(os.listdir(src)):
-        if not name.lower().endswith('.sav') or name == SLOT_0:
-            continue
-        if name.lower() != SYSTEM_DATA.lower():
-            candidates.append(name)
-        with open(os.path.join(src, name), 'rb') as f:
-            data = f.read()
-        version = _game_data_version(data)
-        if version is not None:
-            out.append(SaveFile(name, data, version))
+    seen = set()
+    for folder in dirs:
+        for name in sorted(os.listdir(folder)):
+            if not name.lower().endswith('.sav') or name == SLOT_0:
+                continue
+            if name.lower() != SYSTEM_DATA.lower():
+                candidates.append(name)
+            with open(os.path.join(folder, name), 'rb') as f:
+                data = f.read()
+            digest = hashlib.sha256(data).digest()
+            if digest in seen:
+                continue
+            seen.add(digest)
+            version = _game_data_version(data)
+            if version is not None:
+                out.append(SaveFile(name, data, version))
+    out.sort(key=lambda s: s.name)
     if not out and candidates:
         # The folder has save files, but no file gives a version. This is a defect in the decrypt or in this
         # fixture, not a missing save. Thus pytest must not skip the tests.
@@ -106,7 +127,7 @@ def save_of_version(save_catalog, tmp_path):
         found = [s for s in save_catalog if s.version == version]
         found.sort(key=lambda s: (not s.name.startswith('TRIANGLE_STRATEGY-SaveData_'), s.name))
         if not found:
-            pytest.skip(f'no save of version {version:#x} in TSMOD_TEST_SAVES')
+            pytest.skip(f'no save of version {version:#x} in the save folders')
         return found[0].copy_to(folder or tmp_path / 'saves')
     return make
 

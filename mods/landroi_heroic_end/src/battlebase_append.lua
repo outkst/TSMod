@@ -1,5 +1,5 @@
 
--- [TSMod] Landroi: Heroic End (user, 2026-11-19; mods/landroi_last_breath_proposal.md).
+-- [TSMod] Landroi: Heroic End (user, 2026-11-19).
 -- A 0-TP self-cast weapon skill (BATTLE_ABILITY_POWER_SHOOT_N008P). The attack of the skill hits Landroi for 100% of
 -- his max HP. Thus the game usually KOs him through the usual damage path. After the skill resolves:
 --   1. every living ally (team A, not Landroi) gets two buff sets via AddBuffDebuffToUnit(unit, attackParamId)

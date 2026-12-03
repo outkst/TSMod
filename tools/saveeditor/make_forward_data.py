@@ -1,5 +1,5 @@
 """Developer script: add the forward-jump data to story_data.json (section "forward"; the editor ships without the
-game's scripts). Research 2026-11-22: mods/TESTING.md "Forward story jump".
+game's scripts). Research 2026-11-22.
 
 Reads (game v1.1.0, decompiled Lua + data/tables):
   - Scenario/Story/<part>/**/*.lua: per chapter part (folder), the flags its scripts switch on

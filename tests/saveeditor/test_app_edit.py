@@ -49,10 +49,14 @@ def tk_root():
 
     Each test makes an App on it (`make_app`), and the teardown removes the widgets and the pending callbacks of the
     App. On Windows, a new `tk.Tk()` for each test is sometimes not satisfactory (Tcl cannot read its library files).
+    If Tk has no display, the tests do not run. But if `TSMOD_REQUIRE_TK` has a value (not empty and not `0`), the
+    fixture gives a failure. CI sets this value, because a skip in CI can hide a defect in the display setup.
     """
     try:
         root = tk.Tk()
     except tk.TclError as e:
+        if os.environ.get('TSMOD_REQUIRE_TK', '') not in ('', '0'):
+            pytest.fail(f'no Tk display, and TSMOD_REQUIRE_TK is set: {e}', pytrace=False)
         pytest.skip(f'no Tk display: {e}')
     root.withdraw()
     yield root

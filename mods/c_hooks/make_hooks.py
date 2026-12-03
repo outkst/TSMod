@@ -1,9 +1,8 @@
-"""Generates mods/c_hooks/src/battlebase_append.lua (Batch C, mods/batchC_proposal.md FINAL).
+"""Generates mods/c_hooks/src/battlebase_append.lua (Batch C).
 
 1. Smuggle (Clarus's weapon skill, BATTLE_ABILITY_ORDER_CHANGE_N301P), v7: no Quietus mode (user, 2026-11-20).
    History: v1 (command branch + reserve list) froze after the target was confirmed; v2-v6 ran the game's own Quietus
-   flow, which works (v4+) but always shows the Quietus animation and the "Hidden Reserves" banner (Tests 37-37f).
-   The kept v6 generator is make_hooks_v6.py (run it to revert).
+   flow, which works (v4+) but always shows the Quietus animation and the "Hidden Reserves" banner [tested].
    Facts behind v7 [read, re/decomp/xchg_*.c]: SetExchangeUnit / SetExchangedUnit / KeepExchangedUnit are plain setters
    on the battle manager's current-action record; none checks Quietus mode. The v1 freeze was the reserve-list screen
    opened from command-targeting state; v4 opened the same list after BattleOnOpenBattleOrderMenu and it worked.
@@ -11,19 +10,19 @@
      a. ExecStatus gets TSMOD_SMUGGLE_SELECT = 50;
      b. INPUT_ACTION (normal command targeting, which v1 showed works): on OPTIONAL_EFFECT_SELECT_EXCHANGE_UNIT, check
         CanExchangedUnitByAttackTarget as the Quietus does, then go to (c);
-     c. TSMOD_SMUGGLE_SELECT: play a coin sound (a marker: the step was reached), bracket the reserve list with the
+     c. TSMOD_SMUGGLE_SELECT: bracket the reserve list with the
         Quietus menu's native open/close calls and its cursor calls, SetExchangeUnit(pick), mark the action used, and
         hand over to the normal EXEC_ACTION (his own animation; the engine spends TP for commands). Cancel = retarget.
    KeepExchangedUnit is called at the sequence start (BeginPlaySequenceForBattle wrapper), where the Quietus calls it.
-   v8 (Test 37g: the whole flow ran, no swap; v6 in Quietus mode swaps): after the picks, ChangeTrumpMode(Hidden
+   v8 (in-game test: the whole flow ran, no swap; v6 in Quietus mode swaps): after the picks, ChangeTrumpMode(Hidden
    Reserves), then SetExchangedUnit(target unit) + SetExchangeUnit(pick) again (toggle TSMOD_SMUGGLE_LATE_TRUMP).
    Logger: TSLOG(...) appends to TSLOG_PATH (a dev path that mods/test_logging sets; nil in releases) via the io library; dispatcher states,
    INPUT_ACTION results and a list of natives are traced.
-   v9 (Test 37h: v8 swaps, with the Quietus look; in Quietus mode the engine plays the Quietus row's name and attack
+   v9 (in-game test: v8 swaps, with the Quietus look; in Quietus mode the engine plays the Quietus row's name and attack
    row): Smuggle's own Quietus row BATTLE_ORDER_TSMOD_SMUGGLE (mod.json dt_edits) for the late ChangeTrumpMode.
-   v10 (Test 37i: v9 shows his animation + banner but doesn't swap): two rows, alternated per use (A: Hidden
+   v10 (in-game test: v9 shows his animation + banner but doesn't swap): two rows, alternated per use (A: Hidden
    Reserves' ability + his attack row; B: his ability + Hidden Reserves' attack row), to find what triggers the swap.
-   v11 (Test 37j: with two extra Quietus rows the reserve list came up empty, even though the real Hidden Reserves
+   v11 (in-game test: with two extra Quietus rows the reserve list came up empty, even though the real Hidden Reserves
    works in that battle): one row only (A: Hidden Reserves' ability + his attack row); the target is logged before
    the list; CanExchangeUnits is checked first, as the Quietus menu does.
    Unknowns: whether the engine performs the swap for a non-Quietus action; whether the Quietus animation comes with
@@ -75,7 +74,7 @@ def patch(fn):
     elseif resultMessageFromCPP == CPPFlowManagementResult.UNIT_WORK_CANCEL then
       if l_MenuBackupSelectedAttackInfo ~= nil then''')
     # b2. Hidden Reserves (the Quietus itself) swapped out Idore's summoned Hierophant (user, 2026-11-23: no crash, a
-    #     bench unit came in). CanExchangedUnitByAttackTarget lets summons through, as for Smuggle (cleanup item 19).
+    #     bench unit came in). CanExchangedUnitByAttackTarget lets summons through, as for Smuggle.
     #     Same party-member check as Smuggle; it refuses only when it finds a unit on the target tile that has no party
     #     record (the Hierophant UNIT_MASTER_CH_N201_2, her Pull Strings Automatons M071), else vanilla decides.
     rep('''      elseif workResultId == CPPFlowManagementResult.OPTIONAL_EFFECT_SELECT_EXCHANGE_UNIT then
@@ -96,9 +95,8 @@ def patch(fn):
     rep('  ExecFunc[ExecStatus.INPUT_SHIFT] = function()\n',
         '''  ExecFunc[ExecStatus.TSMOD_SMUGGLE_SELECT] = function()
     -- [TSMod] Smuggle v7
-    pcall(PlaySE, "SE_BTL_ABL_N301_MONEY_IS_POWER_HIT", {X = 0, Y = 0, Z = 0})   -- marker: this step was reached
     TSLOG("smuggle: target before list", TSMOD_UnitAt(GetAttackTargetCoordinate()))
-    -- Cleanup item 19 (crash in OnBattleUnitList, Test 38d session): CanExchangedUnitByAttackTarget lets a summoned
+    -- Crash in OnBattleUnitList [tested]: CanExchangedUnitByAttackTarget lets a summoned
     -- unit through (Idore's Hierophant, no party record). Only party members can be smuggled out.
     local tsmod_tgt = TSMOD_UnitAt(GetAttackTargetCoordinate())
     local tsmod_ok, tsmod_party = pcall(function() return tsmod_tgt ~= nil and IsPartyIn(GetUnitGopId(tsmod_tgt)) == true end)
@@ -114,7 +112,7 @@ def patch(fn):
     AttachBattleCursorToActiveUnit()
     BattleOnOpenBattleOrderMenu()
     OpenMenuBattleAll()
-    -- Crash 2026-11-22 (Test 45b, old Idore fight; same stack as the Test 38d summon crash): the swap list the unit list
+    -- Crash 2026-11-22 (old Idore fight; same stack as the summon crash above): the swap list the unit list
     -- shows is the battle-preparation unit list (+0x680), built only by UpdateBattlePreparationUnitListFromGameData
     -- (OnBattleSetup and the prep menus) and emptied by the end-of-preparation helper (+10c2100) [read]. In this list
     -- mode the engine has no empty-list check (+10bedb0 goes on to +1089d90, cursor row -1 -> +109788d) [read]. In the
@@ -132,7 +130,7 @@ def patch(fn):
     if smuggled == nil or smuggled == "" then
       return ExecStatus.INPUT_ACTION
     end
-    -- v8 (Test 37g: v7 ran the whole flow but no swap happened; v6, in Quietus mode, swaps): enter Hidden Reserves'
+    -- v8 (in-game test: v7 ran the whole flow but no swap happened; v6, in Quietus mode, swaps): enter Hidden Reserves'
     -- Quietus mode only now, after the picks, then record both units again (ChangeTrumpMode may reset the action record).
     local tgt = TSMOD_UnitAt(GetAttackTargetCoordinate())
     TSLOG("smuggle: target", tgt, "pick", smuggled)
@@ -166,7 +164,7 @@ def patch(fn):
 HOOKS = '''
 -- [TSMod] Batch C hooks (generated by mods/c_hooks/make_hooks.py; see its docstring).
 
--- Logger (test 37h): game Lua appends lines to a file, if its io library is registered (the exe contains it [read]).
+-- Logger: game Lua appends lines to a file, if its io library is registered (the exe contains it [read]).
 -- No file after a test = io is unavailable. Nothing here can break the game: every write is inside pcall.
 TSLOG_PATH = nil     -- test builds: mods/test_logging sets the dev log path (never shipped)
 TSLOG_ON = false     -- off in release builds; test builds append mods/test_logging (TSLOG_ON = true)
@@ -197,7 +195,7 @@ function TSMOD_UnitAt(c)
   end
   return nil
 end
-TSMOD_SMUGGLE_LATE_TRUMP = true      -- v8: Quietus mode only after the picks (the swap needs it, Test 37h)
+TSMOD_SMUGGLE_LATE_TRUMP = true      -- v8: Quietus mode only after the picks (the swap needs it [tested])
 TSMOD_SMUGGLE_ORDER = "BATTLE_ORDER_TSMOD_SMUGGLE"     -- v10 row A: Hidden Reserves' ability + his attack row
 TSMOD_SMUGGLE_ORDER_B = "BATTLE_ORDER_TSMOD_SMUGGLE_B" -- v10 row B: his ability + Hidden Reserves' attack row
 TSMOD_SMUGGLE_ALTERNATE = false  -- v10 test: odd uses = A, even uses = B ("BATTLE_ORDER_TEST_CHANGE" = v8)
@@ -233,7 +231,7 @@ function CheckTrapAndSlipAfterAction(activeUnit)
   return tsmod_c_orig_after(activeUnit)
 end
 
--- Tracer: log calls to these functions (args and results); Test 37h: wrapping _G missed the script-defined ones. Wrappers don't use pcall, so coroutine waits pass through.
+-- Tracer: log calls to these functions (args and results); in a test, wrapping _G missed the script-defined ones. Wrappers don't use pcall, so coroutine waits pass through.
 local function tsmod_pack(...) return {n = select("#", ...), ...} end
 for _, name in ipairs({"ChangeTrumpMode", "SetExchangeUnit", "SetExchangedUnit", "KeepExchangedUnit", "ConsumeKP",
     "BeginPlaySequenceForBattle", "CanExchangedUnitByAttackTarget", "CanExchangeUnits", "OnStartUnitAction",

@@ -1,0 +1,50 @@
+# Runs the unit tests (tests/TEST_PLAN.md) on each push and pull request.
+# The save tests use the 2 saves in tests/fixtures/saves/. The 3 gamedata tests (SE-CHECK-14, SE-STORY-18, SE-REC-1)
+# do not run, because CI has no game. TSMOD_REQUIRE_TK=1 makes the App tests fail, not skip, if Tk has no display.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install pytest
+        run: python -m pip install 'pytest>=9,<10'
+
+      # Lua 5.1 for the stub tests of the Lua hooks. Only on Linux. On Windows, the Lua tests do not run.
+      - name: Install Lua 5.1 (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y lua5.1 xvfb
+
+      # The App tests open a hidden Tk window. On Linux, xvfb gives Tk a display.
+      - name: Run the tests (Linux)
+        if: runner.os == 'Linux'
+        env:
+          TSMOD_REQUIRE_TK: '1'
+        run: xvfb-run -a python -m pytest
+
+      - name: Run the tests (Windows)
+        if: runner.os == 'Windows'
+        env:
+          TSMOD_LUA51: none
+          TSMOD_REQUIRE_TK: '1'
+        run: python -m pytest

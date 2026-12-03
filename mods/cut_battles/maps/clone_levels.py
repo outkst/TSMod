@@ -1,8 +1,8 @@
-"""Wrapper levels for the three old late-game battle scripts (mods/cutbattles_proposal.md "Round 2").
+"""Wrapper levels for the three old late-game battle scripts ("Round 2" in make_mod.py).
 
 The old scripts' own levels were never shipped. Each gets a copy of the shipped level its units fit [read: tile check
 2026-11-22], under the old script's level name, with LuaScriptName pointed at the old script. An own level name means an
-own GOP_Battle_Info row is found (the game reads the first row whose LevelName matches, Test 41c) [untested for a
+own GOP_Battle_Info row is found (the game reads the first row whose LevelName matches [tested]) [untested for a
 renamed package].
 
 What is renamed (UAssetGUI JSON):

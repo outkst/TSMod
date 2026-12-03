@@ -1,17 +1,17 @@
 """Build Dragan's bomb-trap Blueprint: a clone of the bear-trap actor BP_ENV_co_TrapDamage that shows the Explosives
-model instead of the bear trap and explodes with the Explosives' effects. Research pass item 3 (ROADMAP.md).
+model instead of the bear trap and explodes with the Explosives' effects.
 
     python tools/make_trap_bomb.py            -> mods/dragan_trap/src/BP_ENV_co_TrapBomb_N105P.json (+ .uasset/.uexp via UAssetGUI)
 
 Edits on the UAssetGUI JSON of the vanilla Blueprint (re/assets/BP_ENV_co_TrapDamage.json):
   1. rename package/class/functions BP_ENV_co_TrapDamage -> BP_ENV_co_TrapBomb_N105P (in place, so name indices hold);
   2. activation particle P_EFF_BoobyTrap002 (P009) -> P_EFF_Bomb001 (the Explosives' blast); sound -> SE_GIM_BOMB_EXPLODE;
-     placement particle 001 stays vanilla (Test 28);
+     placement particle 001 stays vanilla [tested];
   3. both bear-trap mesh templates get RelativeScale3D 0.001 (invisible; the graph still plays them and signals the end);
   4. new StaticMeshComponent template showing SM_ENV_co_Bomb000 (the Explosives model, copied from BP_ENV_co_Bomb000)
-     plus its SCS node under DefaultSceneRoot, with collision profile NoCollision (Test 28 crash);
-  5. the Explosives' lit-fuse spark P_EFF_BombSpark as a second new component (Test 28b).
-Structure read from BP_ENV_co_Bomb000 (docs/MECHANICS.md, ROADMAP.md). Untested in game.
+     plus its SCS node under DefaultSceneRoot, with collision profile NoCollision (a crash in a test);
+  5. the Explosives' lit-fuse spark P_EFF_BombSpark as a second new component.
+Structure read from BP_ENV_co_Bomb000. The full Blueprint is untested in game.
 """
 import copy, json, os, subprocess, sys, uuid
 
@@ -26,7 +26,7 @@ def main():
     txt = open(SRC, encoding='utf-8').read()
     txt = txt.replace('BP_ENV_co_TrapDamage', NEW)
     # 001 is the placement effect (AddComponent-0 in the spawn branch), 002 the activation effect (with the snap sound).
-    # Test 28: swapping 001 too played the blast on placement, so only 002 is swapped.
+    # In a test, swapping 001 too played the blast on placement, so only 002 is swapped.
     txt = txt.replace('/Game/Newera/Effect/Particle/ability/P009/P_EFF_BoobyTrap002', '/Game/Newera/Effect/Particle/common/P_EFF_Bomb001')
     txt = txt.replace('P_EFF_BoobyTrap002', 'P_EFF_Bomb001')
     txt = txt.replace('SE_BTL_ABL_P009_BOOBY_TRAP_CAST02', 'SE_GIM_BOMB_EXPLODE')
@@ -71,7 +71,7 @@ def main():
               'SerializationBeforeCreateDependencies': [cls_smc, dflt], 'CreateBeforeCreateDependencies': [cls_export]})
     for p in t['Data']:
         if p['Name'] == 'StaticMesh': p['Value'] = mesh
-    # Test 28 crash: the Explosives mesh kept its default (block-all) collision, blocking walking units and projectile
+    # Crash in a test: the Explosives mesh kept its default (block-all) collision, blocking walking units and projectile
     # arcs. The bear-trap mesh ignores Pawn. Give ours a BodyInstance with the engine's NoCollision profile.
     bi = copy.deepcopy([p for p in E[exp('SM_ENV_co_BearTrap001_DM_GEN_VARIABLE')]['Data'] if p['Name'] == 'BodyInstance'][0])
     bi['Value'] = [v for v in bi['Value'] if v['Name'] == 'CollisionProfileName']
@@ -92,7 +92,7 @@ def main():
         elif p['Name'] == 'InternalVariableName': p['Value'] = 'SM_ENV_co_Bomb000'
     E.append(node); node_idx = len(E)
 
-    # 4c. lit fuse (Test 28b, user): the Explosives' own spark component P_EFF_BombSpark, copied with its offset (it sits
+    # 4c. lit fuse (user): the Explosives' own spark component P_EFF_BombSpark, copied with its offset (it sits
     # beside the mesh under a Scene at the origin in BP_ENV_co_Bomb000). Its 'start with tick disabled' override is dropped
     # so the particle runs from spawn (the Explosives' graph drives it; ours doesn't).
     cls_psc = -([k for k, im in enumerate(I) if im['ObjectName'] == 'ParticleSystemComponent' and im['ClassName'] == 'Class'][0] + 1)

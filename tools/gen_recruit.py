@@ -162,11 +162,11 @@ def main(mod_dir):
         sets = {'WeaponName': name_id, 'WeaponIconType': w['icon'], 'AttackParam': atk, 'WeaponAbilityTree': tree_ids[i],
                 'RankUpWeapon': wids[i + 1] if i < 2 else 'None', 'RankDownWeapon': wids[i - 1] if i > 0 else 'None'}
         if 'rankup_material' in rk: sets['RankUpMaterial1'] = rk['rankup_material']
-        # No Azure Crystal (RANKUP_BEAD): the sundry shop never sells it (Test 21; user rule, 2026-11-23).
+        # No Azure Crystal (RANKUP_BEAD): the sundry shop never sells it ([tested], user rule, 2026-11-23).
         mat = sets.get('RankUpMaterial1') or wp[rk['template']].get('RankUpMaterial1')
         if 'RANKUP_BEAD' in str(mat):
             sys.exit(f'{wid}: rank-up material is Azure Crystal (RANKUP_BEAD), which the shop never sells; pick another')
-        # Gold-only weapon tree (Test 21b crash): the Items > Materials panel lists every party member whose tree
+        # Gold-only weapon tree (a crash in a test): the Items > Materials panel lists every party member whose tree
         # uses the material, in 12 fixed slots with an off-by-one bound (exe +1048bd0). Vanilla fills exactly 12
         # per Lv-up material, so recruits must not use any. Own cost row = template's with materials cleared, gold kept.
         wam_src = wp[rk['template']]['WeaponAbilityMaterial']
@@ -182,7 +182,7 @@ def main(mod_dir):
         if 'weapon_skill' in rk:
             if not ws_own: need(ab, rk['weapon_skill'])
             sets['Ability'] = ws_id
-            # own copy of the source ability, flagged like all 30 vanilla weapon skills (Test 9/10):
+            # own copy of the source ability, flagged like all 30 vanilla weapon skills [tested]:
             #   bIsWeaponAbility True  -> registered as the weapon skill on purchase + framed tree node
             #   eFunctionIconTypeAbilityTree UNIT_WEAPON -> weapon icon;  bEnableCopy False -> not Copycat-able
             if not ws_own: E.append({'table': DT + 'GOP_Battle_Ability', 'add_row': ws_id, 'copy_from': rk['weapon_skill']})

@@ -1,11 +1,11 @@
 -- [TSMod] Batch D (Idore). Puppet Master puts the Hierophant on Idore's side.
--- Test 38b [tested]: a player-cast Puppet Master spawns UNIT_MASTER_CH_N201_2 on team 1 (enemy), AI-controlled; her own
+-- Tested in game: a player-cast Puppet Master spawns UNIT_MASTER_CH_N201_2 on team 1 (enemy), AI-controlled; her own
 -- Pull Strings puppets also join team 1. No data field sets a summon's side. The native ChangeUnitFriendlyType(unit,
 -- bool) [read, +ed7c80] writes unit data +0x104 (true -> 1, false -> 2) and, if the unit's team changed, moves it from
 -- the old team list to the new one. Shipped only in a dev script (BattleUnitTest.lua).
 -- So: units that appear during Idore's Puppet Master, or during a turn of a unit we already flipped (her Pull
 -- Strings), are flipped after the action with ChangeUnitFriendlyType(u, true).
--- Test 38c [tested]: true -> team 0 (player), AI type 0: the player controls her, no issues seen. false -> no change
+-- Tested in game: true -> team 0 (player), AI type 0: the player controls her, no issues seen. false -> no change
 -- (stays team 1). Only units that really joined team 0 count as ours, so an enemy Hierophant's puppets stay hostile.
 local TSMOD_D_PUPPET = "BATTLE_ABILITY_PUPPET_SUMMON_N206P"
 TSMOD_D_FLIPPED = {}          -- unit name -> true, for summons now on the player team this battle
@@ -80,7 +80,7 @@ function OnActiveUnit(...)
   return tsmod_d_orig_active(...)
 end
 
--- [TSMod] Cryostasis on himself (user, Test 46 round, 2026-11-22): cast on Plinius himself, the forecast shows the full
+-- [TSMod] Cryostasis on himself (user, 2026-11-22): cast on Plinius himself, the forecast shows the full
 -- heal but his HP doesn't change; on other allies the heal works and the statuses apply either way [tested]. Likely the
 -- invincibility lands first on a self-cast and the heal is dropped [inferred]. After the action, if Plinius targeted
 -- himself with Cryostasis, top his HP up directly: AddHP (+ed4430 -> +dda4c0) adds without status checks and clamps at

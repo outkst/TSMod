@@ -38,7 +38,7 @@
   {
    "id": "BATTLE_ABILITY_ALL_OUT_ATTACKP",
    "copy_from": "BATTLE_ABILITY_ALL_OUT_ATTACK",
-   "note": "user 2026-11-16: keep vanilla Rouse Troops (1 TP, map-wide, +1 TP/STR/MOV) but don't hit the caster (vanilla min range 0 includes him -> infinite TP). Round 3 (Test 15: AROUND radius 99 highlighted every square and lagged): back to vanilla EVERY/EXISTS_UNIT targeting with only iMinTargetRange 1, the combination Stop Time (TIME_BREAK, 'everyone but yourself') uses.",
+   "note": "user 2026-11-16: keep vanilla Rouse Troops (1 TP, map-wide, +1 TP/STR/MOV) but don't hit the caster (vanilla min range 0 includes him -> infinite TP). Round 3 (in-game test: AROUND radius 99 highlighted every square and lagged): back to vanilla EVERY/EXISTS_UNIT targeting with only iMinTargetRange 1, the combination Stop Time (TIME_BREAK, 'everyone but yourself') uses.",
    "attack": {
     "id": "BATTLE_ATTACKPARAM_ABILITY_ALL_OUT_ATTACKP",
     "copy_from": "BATTLE_ATTACKPARAM_ABILITY_ALL_OUT_ATTACK",
@@ -50,7 +50,7 @@
   {
    "id": "BATTLE_ABILITY_INCIDENTALLY_STAB_ATTACK_N204P",
    "copy_from": "BATTLE_ABILITY_INCIDENTALLY_STAB_ATTACK",
-   "note": "Opportune Attack on horseback (user 2026-11-22, Test 45b): the vanilla strike (INCIDENTALLY_STAB_ATTACK) animates with ATK_SPEAR, which has no frames in his TypeHorse set (grey sprite; anim_check). Own copies: the passive points its strike (FNameParam1) at his own strike row, whose AttackParam uses ATK_SWORD (clean on TypeHorse). Same name and text. The vanilla rows stay Roland's (BATTLE_JOB_CH_P002_1).",
+   "note": "Opportune Attack on horseback (user 2026-11-22): the vanilla strike (INCIDENTALLY_STAB_ATTACK) animates with ATK_SPEAR, which has no frames in his TypeHorse set (grey sprite; anim_check). Own copies: the passive points its strike (FNameParam1) at his own strike row, whose AttackParam uses ATK_SWORD (clean on TypeHorse). Same name and text. The vanilla rows stay Roland's (BATTLE_JOB_CH_P002_1).",
    "attack": {
     "id": "BATTLE_ATTACKPARAM_ABILITY_INCIDENTALLY_STAB_N204P",
     "copy_from": "BATTLE_ATTACKPARAM_ABILITY_INCIDENTALLY_STAB",
@@ -62,7 +62,7 @@
   {
    "id": "BATTLE_ABILITY_INCIDENTALLY_STAB_N204P",
    "copy_from": "BATTLE_ABILITY_INCIDENTALLY_STAB",
-   "note": "Opportune Attack on horseback (user 2026-11-22, Test 45b): the vanilla strike (INCIDENTALLY_STAB_ATTACK) animates with ATK_SPEAR, which has no frames in his TypeHorse set (grey sprite; anim_check). Own copies: the passive points its strike (FNameParam1) at his own strike row, whose AttackParam uses ATK_SWORD (clean on TypeHorse). Same name and text. The vanilla rows stay Roland's (BATTLE_JOB_CH_P002_1).",
+   "note": "Opportune Attack on horseback (user 2026-11-22): the vanilla strike (INCIDENTALLY_STAB_ATTACK) animates with ATK_SPEAR, which has no frames in his TypeHorse set (grey sprite; anim_check). Own copies: the passive points its strike (FNameParam1) at his own strike row, whose AttackParam uses ATK_SWORD (clean on TypeHorse). Same name and text. The vanilla rows stay Roland's (BATTLE_JOB_CH_P002_1).",
    "set": {
     "FNameParam1": "BATTLE_ABILITY_INCIDENTALLY_STAB_ATTACK_N204P"
    }
@@ -226,7 +226,7 @@
    "frames_from": "TypeHorse",
    "to_folder": "",
    "only": "UIC_",
-   "note": "menu fix [tested 12e]"
+   "note": "menu fix [tested]"
   }
  ],
  "bp_sprite": [
@@ -237,7 +237,7 @@
     "HORSE_RANK2",
     "HORSE_RANK3"
    ],
-   "note": "12h: the actor only uses variants listed in BP_N204 FlipbookOverrideDatas (only HORSE); promoted cavalry asks for HORSE_RANK2/3 -> fell back to on foot. Mirrors Hossabara (P017)."
+   "note": "Tested in game: the actor only uses variants listed in BP_N204 FlipbookOverrideDatas (only HORSE); promoted cavalry asks for HORSE_RANK2/3 -> fell back to on foot. Mirrors Hossabara (P017)."
   }
  ],
  "flipbook_static": [

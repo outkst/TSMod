@@ -940,7 +940,7 @@ class App(MoreTabs):
     def fresh_check(self):
         """(worst rating, text) of a full check of the save as it would be written, against the file it was opened
         from: only problems the edits added count, so the rating can't hide e.g. an imported record whose ids the
-        installed pak lacks (review finding E)."""
+        installed pak lacks."""
         hist = [s for _, s in self.save.history]
         if not self.T:
             return checks.worst(hist + [RISKY]), '\n\nThe game tables are still loading: the save was NOT re-checked.'

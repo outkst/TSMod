@@ -1,5 +1,5 @@
 """Default Golden-route squads for the 20 recruits (user, 2026-11-21: balance power/role first, story ties second).
-Plan and reasoning: mods/ch17g_plan.md. Shared by mods/ch17g_split/make_mod.py and mods/join_release/make_join.py.
+Shared by mods/ch17g_split/make_mod.py and mods/join_release/make_join.py.
 Keys: B = Benedict's squad, R = Roland's, F = Frederica's (save byte 1 / 2 / 3).
 """
 DEFAULT = {
