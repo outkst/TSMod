@@ -14,6 +14,12 @@
 !/characters/
 !/STEAM_DECK.md
 
+# Unit tests (user, 2026-12-02). Save files for the tests stay in a local folder (TSMOD_TEST_SAVES), never in git.
+!/pytest.ini
+!/tests/
+/tests/**/__pycache__/
+/tests/**/*.sav
+
 # Mod sources (data edits and Lua; the game's own files are never included)
 !/mods/
 /mods/*
