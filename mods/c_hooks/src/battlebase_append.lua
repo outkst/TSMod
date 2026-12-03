@@ -403,7 +403,6 @@ function OnActiveUnitPlayer()
   end
   ExecFunc[ExecStatus.TSMOD_SMUGGLE_SELECT] = function()
     -- [TSMod] Smuggle v7
-    pcall(PlaySE, "SE_BTL_ABL_N301_MONEY_IS_POWER_HIT", {X = 0, Y = 0, Z = 0})   -- marker: this step was reached
     TSLOG("smuggle: target before list", TSMOD_UnitAt(GetAttackTargetCoordinate()))
     -- Cleanup item 19 (crash in OnBattleUnitList, Test 38d session): CanExchangedUnitByAttackTarget lets a summoned
     -- unit through (Idore's Hierophant, no party record). Only party members can be smuggled out.
