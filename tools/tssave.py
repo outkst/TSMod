@@ -22,7 +22,8 @@ class R:
 
 def parse(data):
     r = R(data)
-    assert r.raw(4) == b'GVAS'
+    # Not an assert: python -O removes an assert, and then the parse starts 4 bytes too early.
+    if r.raw(4) != b'GVAS': raise ValueError('not a GVAS file')
     hdr = {'save_ver': r.i32(), 'pkg_ver': r.i32(),
            'engine': (r.u16(), r.u16(), r.u16(), r.u32()), 'branch': r.fstr(), 'cv_format': r.i32()}
     n = r.i32(); r.raw(20 * n); hdr['custom_versions'] = n

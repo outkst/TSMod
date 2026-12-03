@@ -27,28 +27,19 @@ The tests use these markers:
 
 Before a change, the tests write a copy of each save to a temporary folder. The tests do not write to the save folder. No save file goes into git.
 
-## Known defects
+## Defects
 
-The tests found 5 defects. 2 defects are open, and the code has the repairs of 3 defects.
+The tests found 5 defects. The code has the repairs of all 5 defects.
 
-Each test of an open defect has the `xfail(strict=True)` mark. Thus, when a repair is in the code, the test shows `XPASS` and gives an unsatisfactory result. The `xfail` mark of DEFECT-SE-1 stays, because the user selected this.
-
-| ID | Location | Defect | Test |
-|---|---|---|---|
-| DEFECT-SE-1 | `tools/tssave.py:25` | A file that is not a GVAS file gives `AssertionError`, not `ParseError`. With `python -O`, it gives `struct.error`. | SE-MODEL-34 |
-| DEFECT-SE-4 | `tools/tssave.py:25` | With `python -O`, Python removes the `assert` and its read of 4 bytes. Thus, no save opens. | SE-MODEL-54 (`xfail` only with `python -O`) |
-
-With `python -O`, the save catalog fixture gives a skip because of DEFECT-SE-4.
-
-## Repaired defects
-
-This table gives the defects that the code repairs. The tests of these defects have no `xfail` mark.
+If a test finds a new defect, give the test the `xfail(strict=True)` mark until a repair is in the code. Then the test shows `XPASS` and gives an unsatisfactory result. Thus, you must remove the mark after the repair.
 
 | ID | Defect | Repair location | Tests |
 |---|---|---|---|
 | DEFECT-LUA-1 | An error in the status read removed the Sticky Charge mark immediately. The error count did not increase. | `mods/dragan_trap/src/battlebase_append.lua`, `tsmod_sc_read` | LUA-DT-35, LUA-DT-44, LUA-DT-45, LUA-DT-47 |
 | DEFECT-SE-2 | When the backup gave an error, `write` left the `.tsmod_tmp` file in the save folder. | `tools/saveeditor/safety.py`, `write` | SE-SAFE-27 |
 | DEFECT-SE-3 | `restore` took the hash from the backup file, not from the manifest. Thus, a damaged backup replaced the save with no error. | `tools/saveeditor/safety.py`, `restore` and `manifest_hash` | SE-SAFE-30, SE-SAFE-31 |
+| DEFECT-SE-1 | A file that was not a GVAS file gave `AssertionError`, not `ParseError`. | `tools/tssave.py`, `parse`, and `tools/saveeditor/model.py`, `Save` | SE-MODEL-34 |
+| DEFECT-SE-4 | With `python -O`, Python removed the `assert` and its read of 4 bytes. Thus, no save opened. | `tools/tssave.py`, `parse` | SE-MODEL-54 |
 
 # Part 1: save editor
 
@@ -152,7 +143,6 @@ These test doubles replace the external systems:
 
 - The game saves come from the folder in `TSMOD_TEST_SAVES`, or from `tests/saves/` if that variable has no value. A session fixture reads each file 1 time. It gets the version from the decrypted header, not from the file name. Each test writes a copy to its `tmp_path`. No test writes to the folder of the user.
 - If the folder in `TSMOD_TEST_SAVES` has save files (not SystemData), but no file gives a version, the catalog fixture gives a failure, not a skip. A skip in this condition can hide a defect in the decrypt.
-- Only with `python -O`, the catalog fixture gives a skip in this condition, because of DEFECT-SE-4. SE-MODEL-54 shows the defect.
 - Slot 1 (`SaveData_0`) is not in the catalog. The safety code locks it.
 - The App tests use 1 hidden Tk root for each module. Each test makes a new App on it. The teardown removes the widgets and the pending callbacks. A new `tk.Tk()` for each test sometimes gave errors on Windows.
 - The tests are satisfactory in the usual order and in the opposite order.
@@ -196,7 +186,7 @@ This table shows each test. The marker column shows what the test must have. A t
 | SE-MODEL-31 | a gold change sets dirty, and the encoded file has the new gold. (`test_save_set_gold_marks_dirty_and_survives_encode`) | a copy of a game save | `set_i32(gold_at, gold + 1)`, encode to a new file, parse it | Dirty `True` and 1 history line. The new file has gold + 1 | REQ-SE-7, REQ-SE-8 | saves |
 | SE-MODEL-32 | undo of a gold change on a game save gives back the previous gold and dirty `False`. (`test_save_undo_real_gold_change_restores_gold`) | a copy of a game save | checkpoint, set gold to the previous gold + 1000, undo | The previous gold and dirty `False`. The initial plaintext | REQ-SE-9 | saves |
 | SE-MODEL-33 | a save with 1 changed byte in the encrypted blob gives `ParseError` (checksum). (`test_save_damaged_blob_raises_parse_error`) | a copy of a game save | 1 byte in the middle of the blob inverted | `ParseError` with `'checksum mismatch'` | REQ-SE-10 | saves |
-| SE-MODEL-34 | `model.Save` gives `ParseError` for a file that is not a save (empty, or other bytes). (`test_save_not_gvas_file_raises_parse_error`) | a file in `tmp_path` with no GVAS header | `model.Save(path)` | `ParseError`. The `xfail` accepts `AssertionError` and `struct.error` (`python -O`) | REQ-SE-10 | xfail (DEFECT-SE-1) |
+| SE-MODEL-34 | `model.Save` gives `ParseError` for a file that is not a save (empty, or other bytes). (`test_save_not_gvas_file_raises_parse_error`) | a file in `tmp_path` with no GVAS header | `model.Save(path)` | `ParseError` | REQ-SE-10 | none (DEFECT-SE-1 is repaired) |
 | SE-MODEL-35 | a UTF-16 FString with the length -0x10000 is accepted (boundary, correct side). (`test_reader_fstr_negative_max_length_accepted`) | none | length -0x10000, 0xFFFF letters `A`, NUL | 0xFFFF letters. The position is at the end | REQ-SE-3 | None |
 | SE-MODEL-36 | `_find_sysvars` finds a table with the count 10 or 500. (`test_find_sysvars_count_inside_limits_found`) | none | a synthetic table (all values 0) with the count 10 and 500 | `count_at` is the count position. The table has n - 1 entries | REQ-SE-36 | None |
 | SE-MODEL-37 | `_find_sysvars` does not accept the count 9 or 501. (`test_find_sysvars_count_outside_limits_not_found`) | none | a synthetic table with the count 9 and 501 | `ParseError` with `'script-variable table not found'` | REQ-SE-36 | None |
@@ -216,7 +206,7 @@ This table shows each test. The marker column shows what the test must have. A t
 | SE-MODEL-51 | `set_sysvar` writes a string value of a different length. (`test_set_sysvar_string_value_changes_length`) | a copy of a game save with a string variable | the initial text + `_X` | The new text, dirty. The new text after an encode and a parse | REQ-SE-35 | saves |
 | SE-MODEL-52 | `verify` gives `True` for a changed game save. (`test_verify_real_save_is_true`) | a copy of a game save | gold + 1, then `verify()` | `True` | REQ-SE-35 | saves |
 | SE-MODEL-53 | `verify` gives `ParseError` when the bytes do not decrypt. (`test_verify_bad_reencryption_raises`) | A bare save. `encrypt_blob` and `decrypt_blob` are stubs. `decrypt_blob` gives ok `False` | `verify()` | `ParseError` with `'re-encryption check failed'` | REQ-SE-35 | None |
-| SE-MODEL-54 | `tssave.parse` reads the header after `GVAS`. (`test_tssave_parse_reads_header_after_magic`) | none | a synthetic GVAS header (save version 3, package version 522) | `save_ver` 3, `pkg_ver` 522, the class, no properties | REQ-SE-40 | xfail with `python -O` only (DEFECT-SE-4) |
+| SE-MODEL-54 | `tssave.parse` reads the header after `GVAS`. (`test_tssave_parse_reads_header_after_magic`) | none | a synthetic GVAS header (save version 3, package version 522) | `save_ver` 3, `pkg_ver` 522, the class, no properties | REQ-SE-40 | none (DEFECT-SE-4 is repaired) |
 | SE-STORY-1 | for version 0x38 and lower, the template has 5 bytes fewer (regression, template on 0x34). (`test_worldmap_location_old_version_removes_5_bytes`) | `story_data.json` | 0x34 (a middle value of the previous class) and 0x38 (its top boundary) | the full template without the bytes [-9:-4] (the bool and the byte of version 0x39) | REQ-SE-11 | None |
 | SE-STORY-2 | for version 0x39 and higher, the template is the full data from `story_data.json`. (`test_worldmap_location_new_version_is_full_template`) | `story_data.json` | 0x39 (the bottom boundary of the new class) and 0x40 (a middle value) | the full template bytes | REQ-SE-11 | None |
 | SE-STORY-3 | the location data for 0x38 and 0x39 is different only in the 5 bytes before the last int32. (`test_worldmap_location_boundary_pair_differs_by_bool_and_byte`) | `story_data.json` | 0x38 and 0x39 (the 2 sides of the boundary) | the same first bytes and the same last 4 bytes. The 0x39 data has 5 more bytes between them | REQ-SE-11 | None |

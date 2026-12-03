@@ -467,17 +467,13 @@ def test_save_damaged_blob_raises_parse_error(any_save):
         model.Save(any_save)
 
 
-@pytest.mark.xfail(strict=True, raises=(AssertionError, struct.error),
-                   reason='DEFECT-SE-1: model.Save gives AssertionError (struct.error with python -O), not ParseError, '
-                          'for a file that is not GVAS')
 @pytest.mark.parametrize('content', [b'', b'not a save file at all'])
 def test_save_not_gvas_file_raises_parse_error(tmp_path, content):
     """SE-MODEL-34: model.Save gives `ParseError` for a file that is not a save (empty, or other bytes).
 
     Preconditions: a file in tmp_path with no GVAS header. Input: model.Save(path).
     Result: ParseError, as for the other bad files ('the file is damaged or not a game save').
-    Known defect: tools/tssave.py:25 uses assert, so the error is AssertionError. With python -O, the assert
-    is not there, and the error is struct.error. The xfail accepts the 2 errors.
+    This test found DEFECT-SE-1 (an assert in `tools/tssave.py` gave `AssertionError`). The defect is repaired.
     """
     p = tmp_path / 'x.sav'
     p.write_bytes(content)
@@ -820,16 +816,13 @@ def _gvas_header(save_ver=3, pkg_ver=522):
             + i32(3) + i32(0) + model.fstring('/Script/Test') + model.fstring('None'))
 
 
-@pytest.mark.xfail(not __debug__, strict=True,
-                   reason='DEFECT-SE-4: with python -O, tools/tssave.py:25 does not read the 4 GVAS bytes (the read '
-                          'is in an assert), so the header fields come from the wrong position')
 def test_tssave_parse_reads_header_after_magic():
     """SE-MODEL-54: tssave.parse reads the header fields after the 4 bytes 'GVAS' (also with python -O).
 
     Preconditions: none. Input: a synthetic GVAS header (save version 3, package version 522) with no properties.
     Result: save_ver 3, pkg_ver 522, the class '/Script/Test', and no properties.
-    Known defect: with python -O, the assert at tools/tssave.py:25 does not run, and its read does not
-    occur. Then the parse starts 4 bytes before the correct position, and no game save opens.
+    This test found DEFECT-SE-4 (with python -O, the read of the 4 bytes was in an assert that did not run).
+    The defect is repaired.
     """
     hdr, props = model.tssave.parse(_gvas_header())
     assert (hdr['save_ver'], hdr['pkg_ver'], hdr['class'], props) == (3, 522, '/Script/Test', [])

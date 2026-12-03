@@ -86,10 +86,6 @@ def save_catalog():
         if version is not None:
             out.append(SaveFile(name, data, version))
     if not out and candidates:
-        if not __debug__:
-            # DEFECT-SE-4: with `python -O`, `tools/tssave.py:25` does not read the GVAS header (the code that
-            # reads it is in an `assert` statement). Thus no save opens. SE-MODEL-54 shows this defect.
-            pytest.skip('python -O: no save opens (DEFECT-SE-4, tools/tssave.py:25). SE-MODEL-54 shows the defect.')
         # The folder has save files, but no file gives a version. This is a defect in the decrypt or in this
         # fixture, not a missing save. Thus pytest must not skip the tests.
         pytest.fail(f'{len(candidates)} save file(s) in {src}, but no file gives a game-data version: '

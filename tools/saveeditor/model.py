@@ -235,8 +235,12 @@ class Save:
     def __init__(self, path):
         self.path = path
         self.data = open(path, 'rb').read()
-        self.hdr, self.props = tssave.parse(self.data)
-        plain, ok = tssave.decrypt_blob(self.props[0]['data'])
+        try:
+            self.hdr, self.props = tssave.parse(self.data)
+            plain, ok = tssave.decrypt_blob(self.props[0]['data'])
+        except (ValueError, struct.error, IndexError, KeyError, UnicodeDecodeError) as e:
+            # A file that is not a save, or a cut GVAS wrapper.
+            raise ParseError(f'not a game save file: {e}') from None
         if not ok: raise ParseError('checksum mismatch: the file is damaged or not a game save')
         if plain[8] != 1: raise ParseError('not a game-data save (system/settings file)')
         self.version = struct.unpack_from('<H', plain, 4)[0]
