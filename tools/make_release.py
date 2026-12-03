@@ -1,23 +1,24 @@
-"""Assemble the player download: release/TSMod_v1/ and release/TSMod_v1.zip.
+"""Assemble the player download: release/TSMod_v<version>/ and release/TSMod_v<version>.zip.
 
-  python tools/make_release.py --pak mods/_combined/release_v1/TSMod_P.pak
-  python tools/make_release.py --editor-only        (refresh only SaveEditor/, keep the pak that is there)
+  python tools/make_release.py --version 1.0.2 --pak build/TSMod_P.pak
+  python tools/make_release.py --version 1.0.2 --editor-only   (refresh only SaveEditor/, keep the pak that is there)
 
 Contents:
   TSMod_P.pak                    the release pak (copied from --pak)
-  README.txt                     release/TSMod_v1/README.txt (kept as is; edit it there)
+  README.txt                     release/TSMod_v<version>/README.txt (kept as is; edit it there)
   SaveEditor/                    the save editor, self-contained:
     TSMod Save Editor.bat        Windows launcher (calls tools/saveeditor/TSModSaveEditor.bat)
     TSMod Save Editor.sh         Linux / Steam Deck launcher
     tools/saveeditor/...         the editor (no cache, backups, __pycache__ or dev generators)
     tools/<module>.py            the tools modules it imports (found by following its imports)
-Writes only under release/.
+Writes only under release/. In the zip, the .sh and .bat launchers get the Unix mode 755 and the other files 644.
+Thus the launchers can run after an unzip on Linux and Steam Deck.
 """
 import argparse, hashlib, os, re, shutil, sys, zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, 'tools')
-OUT = os.path.join(ROOT, 'release', 'TSMod_v1')
+RELEASE = os.path.join(ROOT, 'release')
 SKIP_DIRS = {'__pycache__', 'editor_data', 'cache', 'backups'}
 SKIP_FILES = {'make_story_data.py', 'make_forward_data.py'}        # dev generators (need the decompiled scripts)
 
@@ -68,22 +69,39 @@ def build_editor(dst):
     return deps
 
 
+def zip_folder(folder, zpath, top):
+    """Writes each file of `folder` into `zpath` below the folder name `top`, with Unix modes.
+
+    `zipfile` on Windows writes no Unix mode. Then an unzip on Linux gives files that cannot run.
+    """
+    with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:
+        for base, dirs, files in os.walk(folder):
+            dirs.sort()
+            for f in sorted(files):
+                p = os.path.join(base, f)
+                info = zipfile.ZipInfo.from_file(p, os.path.join(top, os.path.relpath(p, folder)).replace(os.sep, '/'))
+                mode = 0o755 if f.endswith(('.sh', '.bat')) else 0o644
+                info.external_attr = (0o100000 | mode) << 16
+                info.create_system = 3                      # Unix, so that unzip reads the mode
+                info.compress_type = zipfile.ZIP_DEFLATED
+                with open(p, 'rb') as src:
+                    z.writestr(info, src.read())
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--version', required=True, help='the release version, for example 1.0.2')
     ap.add_argument('--pak'); ap.add_argument('--editor-only', action='store_true')
     a = ap.parse_args()
+    OUT = os.path.join(RELEASE, f'TSMod_v{a.version}')
     os.makedirs(OUT, exist_ok=True)
     if not a.editor_only:
         if not a.pak or not os.path.isfile(a.pak): sys.exit('--pak <built TSMod_P.pak> is required')
         shutil.copy2(a.pak, os.path.join(OUT, 'TSMod_P.pak'))
     deps = build_editor(os.path.join(OUT, 'SaveEditor'))
-    if not os.path.isfile(os.path.join(OUT, 'README.txt')): sys.exit('release/TSMod_v1/README.txt is missing')
+    if not os.path.isfile(os.path.join(OUT, 'README.txt')): sys.exit(f'{OUT}{os.sep}README.txt is missing')
     zpath = OUT + '.zip'
-    with zipfile.ZipFile(zpath, 'w', zipfile.ZIP_DEFLATED) as z:
-        for base, dirs, files in os.walk(OUT):
-            for f in files:
-                p = os.path.join(base, f)
-                z.write(p, os.path.join('TSMod_v1', os.path.relpath(p, OUT)))
+    zip_folder(OUT, zpath, os.path.basename(OUT))
     pak = os.path.join(OUT, 'TSMod_P.pak')
     h = hashlib.sha256(open(pak, 'rb').read()).hexdigest().upper() if os.path.isfile(pak) else 'none'
     print(f'editor deps: {", ".join(deps)}')
