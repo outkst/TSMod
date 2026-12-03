@@ -87,9 +87,18 @@ local TSMOD_SC_ID = "BATTLE_ABILITY_BOOBY_TRAP_N105P"
 local TSMOD_SC_STATUS = EStatusEffectDELAY_DAMAGE or 34
 local TSMOD_SC_MAX_ERR = 3   -- errors in sequence before the check removes a unit
 
-local function tsmod_sc_has(u)
+-- Reads the DELAY_DAMAGE status of a unit. Returns true and the status (true or false).
+-- If the read raises an error, returns false and the error.
+local function tsmod_sc_read(u)
   local ok, r = pcall(IsStatusEffectTriggered, u, TSMOD_SC_STATUS)
-  return ok and r == true
+  if not ok then return false, r end
+  return true, r == true
+end
+
+-- Returns true if the unit has the status. An error in the read returns false (the unit gets no mark).
+local function tsmod_sc_has(u)
+  local ok, r = tsmod_sc_read(u)
+  return ok and r
 end
 
 local function tsmod_sc_hp(u)
@@ -131,11 +140,17 @@ local function tsmod_sc_ignite(pos)
   tsmod_dt_log("dragan: sticky charge fire at", pos.X, pos.Y)
 end
 
--- Examines 1 marked unit. If a read of the tile or of the HP fails, the function keeps the entry and returns
--- false and the error. The entry keeps the last known tile and HP. Else the function returns true.
+-- Examines 1 marked unit. If a read of the status, the tile, or the HP fails, the function keeps the entry and
+-- returns false and the error. The entry keeps the last known tile and HP. Else the function returns true.
 local function tsmod_sc_check_one(u, m)
   local dead = IsBattleUnitDead(u) == true
-  if not dead and tsmod_sc_has(u) then
+  local has = false
+  if not dead then
+    local oks, s = tsmod_sc_read(u)
+    if not oks then return false, s end
+    has = s
+  end
+  if has then
     local okp, p = pcall(GetActorMapGridLocation, u)  -- the unit has the charge: follow the unit
     if not okp then return false, p end
     if p ~= nil then m.X = p.X; m.Y = p.Y end
