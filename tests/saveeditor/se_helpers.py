@@ -9,19 +9,19 @@ def i32(v):
 
 
 def build_s1_parts(new_layout, loc_bool=1, loc_byte=7):
-    """Synthetic s1 bytes from the start to the unit array, with all lists empty.
+    """Synthetic `s1` bytes from the start to the unit array. All lists are empty.
 
     Args:
-        new_layout: True gives the layout of version 0x39 saves: 5 more bytes (a bool and a byte) at the
-            end of the location block, and 2 more empty maps. False gives the layout of version 0x34 saves.
-        loc_bool: the int32 value of the bool that only the new layout has.
-        loc_byte: the value of the byte that only the new layout has.
+        new_layout: `True` gives the layout of version 0x39 saves: 5 more bytes (a bool and a byte) at the
+            end of the location section, and 2 more empty maps. `False` gives the layout of version 0x34 saves.
+        loc_bool: The `int32` value of the bool that only the new layout has.
+        loc_byte: The value of the byte that only the new layout has.
 
     Returns:
-        (bytes, location_length): the s1 bytes, and the length of the location block in them.
+        `(bytes, location_length)`: The `s1` bytes, and the length of the location section in them.
     """
     b = i32(0x39 if new_layout else 0x34) + b'\x00' + struct.pack('<Q', 0)   # head
-    b += i32(0) + i32(0)                         # story chart, dialogue choices
+    b += i32(0) + i32(0)                         # story chart, dialogue selections
     b += i32(0) * 5                              # 5 FStrings
     b += i32(0) + i32(0) + i32(0)                # records, FString list, int32
     b += i32(0) * 4 + i32(0) * 256               # 4 int32, 256 bools
@@ -45,13 +45,14 @@ def build_s1_parts(new_layout, loc_bool=1, loc_byte=7):
 
 
 class FakeSave:
-    """A small fake of model.Save for story.recruit_now and recruit_candidates.
+    """A small fake of `model.Save` for `story.recruit_now` and `recruit_candidates`.
 
-    Each unit record is 20 bytes. The party-state byte is at record end - 7, as in the real records.
+    Each unit record is 20 bytes. The byte of the party condition is 7 bytes before the end of the record, as in
+    the records of a game save.
     """
 
     def __init__(self, units):
-        """units: list of (unit id, party state, level)."""
+        """`units`: A list of tuples `(unit id, party state, level)`."""
         self.s1 = bytearray()
         self.unit_recs = []
         self.levels = {}

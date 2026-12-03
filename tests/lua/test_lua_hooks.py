@@ -1,9 +1,10 @@
-"""Pytest side of the stub-based Lua tests for the BattleBase hooks of TSMod.
+"""Pytest part of the stub-based Lua tests for the `BattleBase` hooks of TSMod.
 
-Each Lua case (LUA-DT-<n>, LUA-HE-<n>) runs in its own Lua process: lua5.1 runner.lua <file> <case>.
-The syntax tests (LUA-SYN-<n>) run luac5.1 -p on each mods/*/src/*.lua file.
-The mutation tests copy a mod file to a temporary folder, change 1 part, and make sure that the case fails.
-The tests do not change the files in mods/.
+Each Lua test (`LUA-DT-<n>`, `LUA-HE-<n>`) runs in a different Lua process: `lua5.1 runner.lua <file> <case>`.
+The syntax tests (`LUA-SYN-<n>`) run `luac5.1 -p` on each `mods/*/src/*.lua` file.
+The mutation tests copy a mod file to a temporary folder and change 1 part. Then they make sure that the result
+of the Lua test is a failure.
+The tests do not change the files in `mods/`.
 """
 import glob
 import os
@@ -24,11 +25,11 @@ HEROIC_TESTS = os.path.join(HERE, 'test_heroic_end.lua')
 DRAGAN_MOD = os.path.join(REPO, 'mods', 'dragan_trap', 'src', 'battlebase_append.lua')
 HEROIC_MOD = os.path.join(REPO, 'mods', 'landroi_heroic_end', 'src', 'battlebase_append.lua')
 
-# Cases that show a real defect in mods/. Each one gets a strict xfail mark.
-# DEFECT-LUA-1 (LUA-DT-35) is repaired: an error of IsStatusEffectTriggered now counts as a check error.
+# Lua tests that show a defect in `mods/`. Each one gets a strict `xfail` mark.
+# DEFECT-LUA-1 (LUA-DT-35) is repaired: at this time, an error of `IsStatusEffectTriggered` counts as a check error.
 DEFECTS = {}
 
-# Mutants: (case ID, test file, mod file, old text, new text). The case must fail on the mutant.
+# Mutants: (test ID, test file, mod file, initial text, new text). On the mutant, the test result must be a failure.
 MUTANTS = [
     ('LUA-DT-32', DRAGAN_TESTS, DRAGAN_MOD,
      'local TSMOD_SC_MAX_ERR = 3', 'local TSMOD_SC_MAX_ERR = 4'),
@@ -42,7 +43,7 @@ MUTANTS = [
      '<= 1 and IsBattleUnitDead', '<= 2 and IsBattleUnitDead'),
     ('LUA-DT-26', DRAGAN_TESTS, DRAGAN_MOD,
      'hp < m.Hp', 'hp <= m.Hp'),
-    # DEFECT-LUA-1 again: a status-read error gives "status gone".
+    # DEFECT-LUA-1 again: an error when the hook reads the status gives `status gone`.
     ('LUA-DT-35', DRAGAN_TESTS, DRAGAN_MOD,
      'if not oks then return false, s end', 'if not oks then s = false end'),
     ('LUA-DT-44', DRAGAN_TESTS, DRAGAN_MOD,
@@ -62,25 +63,25 @@ MUTANTS = [
      'st.Hp > 0', 'st.Hp > 1'),
 ]
 
-# Finds only the cases that start at column 0. test_case_ids_match_runner() makes sure that it finds all.
+# Finds only the tests that start at column 0. `test_case_ids_match_runner()` makes sure that it finds all of them.
 CASE_RE = re.compile(r'^(?:case|wrapper_case)\("(LUA-[A-Z]+-\d+)"', re.MULTILINE)
 
 
 def case_ids(test_file):
-    """Reads the case IDs of a Lua test file, in file sequence.
+    """Reads the test IDs of a Lua test file, in the sequence of the file.
 
     Args:
-        test_file: the path of test_dragan.lua or test_heroic_end.lua.
+        test_file: The path of `test_dragan.lua` or `test_heroic_end.lua`.
 
     Returns:
-        A list of case IDs, for example ['LUA-DT-1', 'LUA-DT-2'].
+        A list of test IDs, for example `['LUA-DT-1', 'LUA-DT-2']`.
     """
     with open(test_file, encoding='utf-8') as f:
         return CASE_RE.findall(f.read())
 
 
 def lua_params():
-    """Gives 1 pytest parameter for each Lua case. A defect case gets a strict xfail mark."""
+    """Gives 1 pytest parameter for each Lua test. A test for a defect gets a strict `xfail` mark."""
     params = []
     for test_file in (DRAGAN_TESTS, HEROIC_TESTS):
         for cid in case_ids(test_file):
@@ -92,10 +93,10 @@ def lua_params():
 
 
 def read_source(path):
-    """Reads a mod file with LF line ends. A checkout with core.autocrlf=true has CRLF line ends.
+    """Reads a mod file with LF line ends. A checkout with `core.autocrlf=true` has CRLF line ends.
 
     Args:
-        path: the path of the mod file.
+        path: The path of the mod file.
 
     Returns:
         The text of the file, with each CRLF changed to LF.
@@ -105,16 +106,16 @@ def read_source(path):
 
 
 def run_case(lua, test_file, cid, mod_file=None):
-    """Runs 1 Lua case in a new Lua process.
+    """Runs 1 Lua test in a new Lua process.
 
     Args:
-        lua: the path of the Lua 5.1 interpreter.
-        test_file: the Lua test file.
-        cid: the case ID.
-        mod_file: a different mod file (for a mutant), or None for the file in mods/.
+        lua: The path of the Lua 5.1 interpreter.
+        test_file: The Lua test file.
+        cid: The test ID.
+        mod_file: A different mod file (for a mutant), or `None` for the file in `mods/`.
 
     Returns:
-        The subprocess.CompletedProcess. stdout has 1 line "PASS <id>" or "FAIL <id>: <message>".
+        The `subprocess.CompletedProcess`. Its `stdout` has 1 line: `PASS <id>` or `FAIL <id>: <message>`.
     """
     args = [lua, RUNNER, test_file, cid]
     if mod_file is not None:
@@ -124,7 +125,7 @@ def run_case(lua, test_file, cid, mod_file=None):
 
 @pytest.mark.parametrize('test_file,cid', lua_params())
 def test_lua_case(lua51, test_file, cid):
-    """Runs 1 stub-based Lua case against the real mod file."""
+    """Runs 1 stub-based Lua test on the mod file in `mods/`."""
     proc = run_case(lua51, test_file, cid)
     out = (proc.stdout + proc.stderr).strip()
     assert proc.returncode == 0, out
@@ -133,7 +134,7 @@ def test_lua_case(lua51, test_file, cid):
 
 @pytest.mark.parametrize('test_file', [DRAGAN_TESTS, HEROIC_TESTS], ids=['dragan', 'heroic_end'])
 def test_case_ids_match_runner(lua51, test_file):
-    """Makes sure that CASE_RE finds each case that the runner has, in the same sequence, with no duplicate."""
+    """Makes sure that `CASE_RE` finds each test that the runner has, in the same sequence, and each ID 1 time."""
     proc = subprocess.run([lua51, RUNNER, test_file, 'list'], capture_output=True, text=True,
                           timeout=TIMEOUT_S, cwd=REPO)
     assert proc.returncode == 0, (proc.stdout + proc.stderr).strip()
@@ -158,7 +159,7 @@ def test_mutant_text_occurs_once(cid, test_file, mod_file, old, new):
 
 @pytest.mark.parametrize('cid,test_file,mod_file,old,new', MUTANT_PARAMS)
 def test_case_kills_mutant(lua51, tmp_path, cid, test_file, mod_file, old, new):
-    """Makes sure that a case is not tautological: the case fails on a changed copy of the mod file."""
+    """Makes sure that the test result on a changed copy of the mod file is a failure."""
     text = read_source(mod_file)
     assert text.count(old) == 1, 'the mutant text must occur 1 time in %s: %r' % (mod_file, old)
     mutant = tmp_path / os.path.basename(mod_file)
@@ -170,7 +171,7 @@ def test_case_kills_mutant(lua51, tmp_path, cid, test_file, mod_file, old, new):
 
 
 def syntax_params():
-    """Gives 1 pytest parameter (LUA-SYN-<n>) for each mods/*/src/*.lua file, in sorted sequence."""
+    """Gives 1 pytest parameter (`LUA-SYN-<n>`) for each `mods/*/src/*.lua` file, in alphabetical sequence."""
     files = sorted(glob.glob(os.path.join(REPO, 'mods', '*', 'src', '*.lua')))
     return [pytest.param(path, id='LUA-SYN-%d:%s' % (n, os.path.relpath(path, REPO).replace(os.sep, '/')))
             for n, path in enumerate(files, 1)]
@@ -178,6 +179,6 @@ def syntax_params():
 
 @pytest.mark.parametrize('path', syntax_params())
 def test_lua_syntax(luac51, path):
-    """Runs luac5.1 -p (syntax check only, no output file) on 1 mod Lua file."""
+    """Runs `luac5.1 -p` (syntax check only, no output file) on 1 Lua file of a mod."""
     proc = subprocess.run([luac51, '-p', path], capture_output=True, text=True, timeout=TIMEOUT_S)
     assert proc.returncode == 0, (proc.stdout + proc.stderr).strip()

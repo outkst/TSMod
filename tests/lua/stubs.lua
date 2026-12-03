@@ -1,22 +1,22 @@
--- Stub game environment (test doubles) for the BattleBase Lua hooks of TSMod.
+-- Stub game environment (test doubles) for the `BattleBase` Lua hooks of TSMod.
 --
--- Each test case gets a new world from stubs.new(). A world has:
---   units      name -> {team = "A"|"B", hp, pct, dead, loc = {X, Y}|nil, sticky (status 34)}
---   target     the return value of GetAttackTargetCoordinate()
---   damage     the return value of GetDamageInfo()
---   returns    name of an original game function -> its return value
---   raise      name of a stub -> error message, or function(...) that gives a message or nil
---   calls      list of {name = ..., args = {...}} for each stub call, in sequence
---   log        list of the TSMOD_RLOG lines (the values are joined with spaces)
---   env        the global table of the mod chunk (load() sets it with setfenv)
--- The stubs read the world at call time. Thus a case can change the world after load().
+-- Each test gets a new world from `stubs.new()`. A world has these fields:
+--   `units`    `name -> {team = "A"|"B", hp, pct, dead, loc = {X, Y}|nil, sticky (status 34)}`.
+--   `target`   The return value of `GetAttackTargetCoordinate()`.
+--   `damage`   The return value of `GetDamageInfo()`.
+--   `returns`  The name of a game function -> its return value.
+--   `raise`    The name of a stub -> an error message, or a `function(...)` that gives a message or `nil`.
+--   `calls`    A list of `{name = ..., args = {...}}` for each stub call, in sequence.
+--   `log`      A list of the `TSMOD_RLOG` lines (a space is between each 2 values).
+--   `env`      The global table of the mod chunk (`load()` sets it with `setfenv`).
+-- The stubs read the world when the mod calls them. Thus a test can change the world after `load()`.
 
 local stubs = {}
 
--- The value of EStatusEffect DELAY_DAMAGE [read: exe enum]. IsStatusEffectTriggered reads sticky only for it.
+-- The value of EStatusEffect DELAY_DAMAGE [read: exe enum]. `IsStatusEffectTriggered` reads `sticky` only for it.
 stubs.DELAY_DAMAGE = 34
 
--- Gives the default values of a world. reset() and new() use it.
+-- Gives the default values of a world. `reset()` and `new()` use it.
 local function tsmod_fresh(w)
   w.units = {}
   w.target = nil
@@ -32,11 +32,11 @@ local function tsmod_fresh(w)
   w.raise = {}
   w.calls = {}
   w.log = {}
-  w.slip_result = false   -- CheckTriggerHPZeroFromSlipDamage
-  w.damage_kills = true   -- ApplyDamage sets dead when HP gets to 0
+  w.slip_result = false   -- `CheckTriggerHPZeroFromSlipDamage`
+  w.damage_kills = true   -- `ApplyDamage` sets `dead` when HP gets to 0
 end
 
--- Records a call, and raises the configured error, if there is one.
+-- Records a call, and gives the error that the world sets, if there is one.
 local function tsmod_enter(w, name, ...)
   w.calls[#w.calls + 1] = {name = name, args = {...}}
   local r = w.raise[name]
@@ -44,7 +44,7 @@ local function tsmod_enter(w, name, ...)
   if r ~= nil then error(r, 0) end
 end
 
--- Makes the global table of the mod chunk. Unknown names go to the real globals (pairs, math, pcall, ...).
+-- Makes the global table of the mod chunk. Other names go to the Lua globals (`pairs`, `math`, `pcall`, and so on).
 local function tsmod_make_env(w)
   local env = setmetatable({}, {__index = _G})
   local function def(name, impl)
@@ -81,7 +81,7 @@ local function tsmod_make_env(w)
     if m == nil or m.hp == nil then return nil end
     return {Hp = m.hp, PercentHp = m.pct or 100}
   end)
-  -- Only status 34 (DELAY_DAMAGE) reads the sticky field. Each other status is false.
+  -- Only status 34 (`DELAY_DAMAGE`) reads the `sticky` field. Each other status is `false`.
   def("IsStatusEffectTriggered", function(u, status)
     local m = unit(u)
     return status == stubs.DELAY_DAMAGE and m ~= nil and m.sticky == true
@@ -105,7 +105,7 @@ local function tsmod_make_env(w)
     def(name, function() return w.returns[name] end)
   end
 
-  -- The release log of mods/release_log. A case sets env.TSMOD_RLOG = nil to remove it.
+  -- The release log of `mods/release_log`. A test sets `env.TSMOD_RLOG = nil` to remove it.
   env.TSMOD_RLOG = function(...)
     tsmod_enter(w, "TSMOD_RLOG", ...)
     local out = {}
@@ -115,7 +115,7 @@ local function tsmod_make_env(w)
   return env
 end
 
--- Sets the world to the clean start state (setup). The old env and its mod globals go away.
+-- Sets the world to the clean condition of the start (setup). It removes the previous `env` and its mod globals.
 function stubs.reset(w)
   tsmod_fresh(w)
   w.env = tsmod_make_env(w)
@@ -127,13 +127,13 @@ function stubs.new()
   return stubs.reset({})
 end
 
--- Loads the mod file into the env of the world. Each world has its own globals (setfenv).
+-- Loads the mod file into the env of the world. Each world has different globals (`setfenv`).
 function stubs.load(w, path)
   local chunk, err = loadfile(path)
   if chunk == nil then error("cannot load " .. tostring(path) .. ": " .. tostring(err), 0) end
   setfenv(chunk, w.env)
   chunk()
-  -- Remove the load calls (for example GetUnitNameList at load time, if a mod has it).
+  -- Remove the load calls (for example `GetUnitNameList` at load time, if a mod has it).
   w.calls = {}
   return w
 end
@@ -147,7 +147,7 @@ function stubs.calls_of(w, name)
   return out
 end
 
--- Gives the position of the first call of a stub in w.calls, or nil.
+-- Gives the position of the first call of a stub in `w.calls`, or `nil`.
 function stubs.first_index(w, name)
   for i, c in ipairs(w.calls) do
     if c.name == name then return i end
@@ -155,7 +155,7 @@ function stubs.first_index(w, name)
   return nil
 end
 
--- Gives true if a log line contains the text (plain search).
+-- Gives `true` if a log line contains the text (the text is not a pattern).
 function stubs.logged(w, text)
   for _, line in ipairs(w.log) do
     if string.find(line, text, 1, true) then return true end
@@ -163,7 +163,7 @@ function stubs.logged(w, text)
   return false
 end
 
--- Assertions. Each one raises an error with a clear message.
+-- Assertions. Each one gives an error with a clear message.
 function stubs.eq(actual, expected, what)
   if actual ~= expected then
     error((what or "value") .. ": expected " .. tostring(expected) .. ", got " .. tostring(actual), 2)
@@ -174,7 +174,7 @@ function stubs.ok(cond, what)
   if not cond then error(what or "condition is false", 2) end
 end
 
--- Gives the tiles of the StartFire calls as a sorted string, for example "1,2 2,2".
+-- Gives the tiles of the `StartFire` calls as a sorted string, for example `"1,2 2,2"`.
 function stubs.fire_tiles(w)
   local tiles = {}
   for _, c in ipairs(stubs.calls_of(w, "StartFire")) do
@@ -184,7 +184,7 @@ function stubs.fire_tiles(w)
   return table.concat(tiles, " ")
 end
 
--- The 5 tiles of a blast at (x, y): the tile and its 4 neighbors, sorted as fire_tiles() sorts them.
+-- The 5 tiles of a blast at (x, y): the tile and its 4 neighbors, sorted as `fire_tiles()` sorts them.
 function stubs.cross(x, y)
   local tiles = {}
   for _, d in ipairs({{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do

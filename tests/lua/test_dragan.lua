@@ -1,6 +1,6 @@
--- Stub-based tests for mods/dragan_trap/src/battlebase_append.lua (Blasting Charge and Sticky Charge).
--- Each case gets a new world and a new copy of the mod (runner.lua). Thus the cases can run in any sequence.
--- Each case has a comment: summary, preconditions (pre), input, and expected result (exp).
+-- Stub-based tests for mods/dragan_trap/src/battlebase_append.lua (Blasting Charge and `Sticky Charge`).
+-- Each test gets a new world and a new copy of the mod (runner.lua). Thus the tests can run in all sequences.
+-- Each test has a comment: summary, preconditions (pre), input, and the result that the test must get (exp).
 
 local stubs = require("stubs")
 local eq, ok = stubs.eq, stubs.ok
@@ -31,7 +31,7 @@ local function damaged(w)
   return table.concat(names, " ")
 end
 
--- Marks 1 unit with Sticky Charge, as tsmod_sc_mark_targets() does.
+-- Puts a `Sticky Charge` mark on 1 unit, as tsmod_sc_mark_targets() does.
 local function marked(w, name, x, y, hp)
   local m = unit(w, name, "B", x, y, hp, 100)
   m.sticky = true
@@ -50,7 +50,7 @@ end
 ---------------------------------------------------------------------------------------------------
 
 -- LUA-DT-1. Summary: Dragan uses Blasting Charge, and the hook records the trap on the target tile.
--- Pre: no traps. Input: active unit Dragan, ability BC, target (3, 4).
+-- Pre: no traps. Input: active unit Dragan, skill BC, target (3, 4).
 -- Exp: TSMOD_BOMB_TRAPS has 1 entry at (3, 4). A log line tells about the record.
 case("LUA-DT-1", function(w)
   w.env.l_SelectedAttackInfo = {InfoGopId = BC}
@@ -62,9 +62,9 @@ case("LUA-DT-1", function(w)
   ok(stubs.logged(w, "dragan: trap recorded at 3 4"), "record log line")
 end)
 
--- LUA-DT-2. Summary: the wrapper keeps the return value of the original CheckTrapAndSlipAfterAction.
--- Pre: the original returns 7. Input: Dragan, ability BC, target (3, 4).
--- Exp: the wrapper returns 7. The original runs 1 time with the active unit.
+-- LUA-DT-2. Summary: the wrapper keeps the return value of the game function CheckTrapAndSlipAfterAction.
+-- Pre: the game function returns 7. Input: Dragan, skill BC, target (3, 4).
+-- Exp: the wrapper returns 7. The game function runs 1 time with the active unit.
 case("LUA-DT-2", function(w)
   w.env.l_SelectedAttackInfo = {InfoGopId = BC}
   w.target = {X = 3, Y = 4}
@@ -74,8 +74,8 @@ case("LUA-DT-2", function(w)
   eq(calls[1].args[1], DRAGAN, "original argument")
 end)
 
--- LUA-DT-3. Summary: a different unit uses the BC ability id. The hook records no trap.
--- Pre: no traps. Input: active unit UNIT_OTHER, ability BC, target (3, 4).
+-- LUA-DT-3. Summary: a different unit uses the BC skill id. The hook records no trap.
+-- Pre: no traps. Input: active unit UNIT_OTHER, skill BC, target (3, 4).
 -- Exp: no trap, the return value is 7.
 case("LUA-DT-3", function(w)
   w.env.l_SelectedAttackInfo = {InfoGopId = BC}
@@ -84,7 +84,7 @@ case("LUA-DT-3", function(w)
   eq(#w.env.TSMOD_BOMB_TRAPS, 0, "trap count")
 end)
 
--- LUA-DT-4. Summary: l_SelectedAttackInfo is nil. The hook records no trap and logs no error.
+-- LUA-DT-4. Summary: l_SelectedAttackInfo is nil. The hook records no trap and writes no error to the log.
 -- Pre: no traps. Input: Dragan, l_SelectedAttackInfo nil.
 -- Exp: no trap, no log line, the return value is 7.
 case("LUA-DT-4", function(w)
@@ -96,7 +96,7 @@ case("LUA-DT-4", function(w)
 end)
 
 -- LUA-DT-5. Summary: the target tile is nil. The hook records no trap.
--- Pre: no traps. Input: Dragan, ability BC, GetAttackTargetCoordinate() gives nil.
+-- Pre: no traps. Input: Dragan, skill BC, GetAttackTargetCoordinate() gives nil.
 -- Exp: no trap, no error log line.
 case("LUA-DT-5", function(w)
   w.env.l_SelectedAttackInfo = {InfoGopId = BC}
@@ -106,9 +106,9 @@ case("LUA-DT-5", function(w)
   ok(not stubs.logged(w, "error"), "no error log line")
 end)
 
--- LUA-DT-6. Summary: GetAttackTargetCoordinate raises an error. The hook logs it and the turn continues.
--- Pre: no traps. Input: Dragan, ability BC, GetAttackTargetCoordinate raises "boom".
--- Exp: log line "dragan: error in the trap record", the original runs, the return value is 7.
+-- LUA-DT-6. Summary: GetAttackTargetCoordinate gives an error. The hook writes it to the log, and the turn continues.
+-- Pre: no traps. Input: Dragan, skill BC, GetAttackTargetCoordinate gives the error "boom".
+-- Exp: log line "dragan: error in the trap record", the game function runs, the return value is 7.
 case("LUA-DT-6", function(w)
   w.env.l_SelectedAttackInfo = {InfoGopId = BC}
   w.raise.GetAttackTargetCoordinate = "boom"
@@ -134,7 +134,7 @@ end)
 
 -- LUA-DT-8. Summary: a unit steps on a tile without a recorded trap. No blast occurs.
 -- Pre: trap at (3, 4), stepper at (6, 6). Input: activationTrap("STEP").
--- Exp: no StartFire, no ApplyDamage, the trap stays, the return value is the original value 2.
+-- Exp: no StartFire, no ApplyDamage, the trap stays, the return value is 2 (the value of the game function).
 case("LUA-DT-8", function(w)
   armed_trap(w, 3, 4)
   w.units.STEP.loc = {X = 6, Y = 6}
@@ -156,9 +156,9 @@ case("LUA-DT-9", function(w)
   eq(#w.env.TSMOD_BOMB_TRAPS, 1, "trap count")
 end)
 
--- LUA-DT-10. Summary: the read of the stepper tile raises an error. The original trap still runs.
--- Pre: trap at (3, 4). Input: activationTrap("STEP"), GetActorMapGridLocation raises "boom".
--- Exp: the return value is 2, the original activationTrap runs 1 time, no StartFire.
+-- LUA-DT-10. Summary: the read of the stepper tile gives an error. The trap function of the game continues to run.
+-- Pre: trap at (3, 4). Input: activationTrap("STEP"), GetActorMapGridLocation gives the error "boom".
+-- Exp: the return value is 2, the activationTrap function of the game runs 1 time, no StartFire.
 case("LUA-DT-10", function(w)
   armed_trap(w, 3, 4)
   w.raise.GetActorMapGridLocation = "boom"
@@ -225,7 +225,7 @@ case("LUA-DT-15", function(w)
 end)
 
 -- LUA-DT-16. Summary: an error in 1 damage call does not stop the blast.
--- Pre: trap at (3, 4), enemy E1 at (4, 4). ApplyDamage raises "boom" for STEP.
+-- Pre: trap at (3, 4), enemy E1 at (4, 4). ApplyDamage gives the error "boom" for STEP.
 -- Input: activationTrap("STEP"). Exp: E1 gets damage, the 5 fire tiles, no error log line.
 case("LUA-DT-16", function(w)
   armed_trap(w, 3, 4)
@@ -247,8 +247,9 @@ case("LUA-DT-17", function(w)
   eq(#stubs.calls_of(w, "StartFire"), 5, "StartFire calls")
 end)
 
--- LUA-DT-18. Summary: GetUnitStatus raises an error in the blast. The hook logs it and returns the original value.
--- Pre: trap at (3, 4). Input: activationTrap("STEP"), GetUnitStatus raises "boom".
+-- LUA-DT-18. Summary: GetUnitStatus gives an error in the blast. The hook writes it to the log and returns
+-- the value of the game function.
+-- Pre: trap at (3, 4). Input: activationTrap("STEP"), GetUnitStatus gives the error "boom".
 -- Exp: the return value is 2, log line "dragan: error in the trap blast".
 case("LUA-DT-18", function(w)
   armed_trap(w, 3, 4)
@@ -258,12 +259,12 @@ case("LUA-DT-18", function(w)
 end)
 
 ---------------------------------------------------------------------------------------------------
--- Sticky Charge: mark (CheckTrapAndSlipAfterAction with the SC ability)
+-- `Sticky Charge`: mark (CheckTrapAndSlipAfterAction with the SC skill)
 ---------------------------------------------------------------------------------------------------
 
 -- LUA-DT-19. Summary: a living unit on the target tile with the status gets a mark with its tile and HP.
--- Pre: enemy E1 at (2, 2), HP 40, status present. Input: Dragan, ability SC, target (2, 2).
--- Exp: TSMOD_STICKY.E1 = {X 2, Y 2, Hp 40}, log line "dragan: sticky charge on E1".
+-- Pre: enemy E1 at (2, 2), HP 40, with the status. Input: Dragan, skill SC, target (2, 2).
+-- Exp: TSMOD_STICKY.E1 = {X 2, Y 2, Hp 40}, log line `"dragan: sticky charge on E1"`.
 case("LUA-DT-19", function(w)
   unit(w, "E1", "B", 2, 2, 40).sticky = true
   w.env.l_SelectedAttackInfo = {InfoGopId = SC}
@@ -278,7 +279,7 @@ case("LUA-DT-19", function(w)
 end)
 
 -- LUA-DT-20. Summary: a unit on the target tile without the status gets no mark.
--- Pre: enemy E1 at (2, 2), no status. Input: Dragan, ability SC, target (2, 2).
+-- Pre: enemy E1 at (2, 2), no status. Input: Dragan, skill SC, target (2, 2).
 -- Exp: TSMOD_STICKY is empty.
 case("LUA-DT-20", function(w)
   unit(w, "E1", "B", 2, 2, 40)
@@ -289,7 +290,7 @@ case("LUA-DT-20", function(w)
 end)
 
 -- LUA-DT-21. Summary: a dead unit with the status gets no mark.
--- Pre: dead enemy E1 at (2, 2), status present. Input: Dragan, ability SC, target (2, 2).
+-- Pre: dead enemy E1 at (2, 2), with the status. Input: Dragan, skill SC, target (2, 2).
 -- Exp: TSMOD_STICKY is empty.
 case("LUA-DT-21", function(w)
   local e = unit(w, "E1", "B", 2, 2, 40)
@@ -301,7 +302,7 @@ case("LUA-DT-21", function(w)
 end)
 
 -- LUA-DT-22. Summary: a unit in GetDamageInfo() gets a mark, also when it is not on the target tile.
--- Pre: ally A1 at (7, 7), status present, GetDamageInfo() = {A1 = ...}. Input: Dragan, ability SC, target nil.
+-- Pre: ally A1 at (7, 7), with the status, GetDamageInfo() = {A1 = ...}. Input: Dragan, skill SC, target nil.
 -- Exp: TSMOD_STICKY.A1 at (7, 7).
 case("LUA-DT-22", function(w)
   unit(w, "A1", "A", 7, 7, 30).sticky = true
@@ -312,8 +313,8 @@ case("LUA-DT-22", function(w)
   ok(m ~= nil and m.X == 7 and m.Y == 7, "A1 is marked at (7, 7)")
 end)
 
--- LUA-DT-23. Summary: a different unit uses the SC ability id. No mark occurs.
--- Pre: enemy E1 at (2, 2) with the status. Input: active unit UNIT_OTHER, ability SC, target (2, 2).
+-- LUA-DT-23. Summary: a different unit uses the SC skill id. No mark occurs.
+-- Pre: enemy E1 at (2, 2) with the status. Input: active unit UNIT_OTHER, skill SC, target (2, 2).
 -- Exp: TSMOD_STICKY is empty, the return value is 7.
 case("LUA-DT-23", function(w)
   unit(w, "E1", "B", 2, 2, 40).sticky = true
@@ -324,11 +325,11 @@ case("LUA-DT-23", function(w)
 end)
 
 ---------------------------------------------------------------------------------------------------
--- Sticky Charge: check (TSModStickyCheck)
+-- `Sticky Charge`: check (TSModStickyCheck)
 ---------------------------------------------------------------------------------------------------
 
--- LUA-DT-24. Summary: the status is present. The mark stays and follows the unit and its HP.
--- Pre: E1 marked at (2, 2) HP 40, E1 now at (5, 1) HP 35, status present. Input: TSModStickyCheck().
+-- LUA-DT-24. Summary: the unit has the status. The mark stays and follows the unit and its HP.
+-- Pre: E1 has a mark at (2, 2) HP 40. E1 moved to (5, 1) and has HP 35 and the status. Input: TSModStickyCheck().
 -- Exp: the mark is at (5, 1) with Hp 35, Err 0, no StartFire.
 case("LUA-DT-24", function(w)
   local e = marked(w, "E1", 2, 2, 40)
@@ -344,7 +345,7 @@ case("LUA-DT-24", function(w)
 end)
 
 -- LUA-DT-25. Summary: detonation. The status is gone and the HP decreased. Fire on the 5 tiles of the mark.
--- Pre: E1 marked at (2, 2) HP 40. Input: status gone, HP 39 (boundary: 1 less), TSModStickyCheck().
+-- Pre: E1 has a mark at (2, 2) HP 40. Input: status gone, HP 39 (boundary: 1 less), TSModStickyCheck().
 -- Exp: StartFire on the 5 tiles around (2, 2), the mark is removed.
 case("LUA-DT-25", function(w)
   local e = marked(w, "E1", 2, 2, 40)
@@ -355,8 +356,8 @@ case("LUA-DT-25", function(w)
 end)
 
 -- LUA-DT-26. Summary: defuse. The status is gone and the HP is equal (boundary). No fire.
--- Pre: E1 marked at (2, 2) HP 40. Input: status gone, HP 40, TSModStickyCheck().
--- Exp: no StartFire, log line "dragan: sticky charge defused on E1", the mark is removed.
+-- Pre: E1 has a mark at (2, 2) HP 40. Input: status gone, HP 40, TSModStickyCheck().
+-- Exp: no StartFire, log line `"dragan: sticky charge defused on E1"`, the mark is removed.
 case("LUA-DT-26", function(w)
   local e = marked(w, "E1", 2, 2, 40)
   e.sticky = false
@@ -367,7 +368,7 @@ case("LUA-DT-26", function(w)
 end)
 
 -- LUA-DT-27. Summary: defuse. The status is gone and the HP increased (a heal). No fire.
--- Pre: E1 marked HP 40. Input: status gone, HP 45, TSModStickyCheck().
+-- Pre: E1 has a mark, HP 40. Input: status gone, HP 45, TSModStickyCheck().
 -- Exp: no StartFire, a defuse log line.
 case("LUA-DT-27", function(w)
   local e = marked(w, "E1", 2, 2, 40)
@@ -377,8 +378,8 @@ case("LUA-DT-27", function(w)
   ok(stubs.logged(w, "dragan: sticky charge defused on E1"), "defuse log line")
 end)
 
--- LUA-DT-28. Summary: detonation. The unit is dead. Fire on the last known tile, also when the tile is now nil.
--- Pre: E1 marked at (2, 2). Input: E1 dead, location nil, TSModStickyCheck().
+-- LUA-DT-28. Summary: detonation. The unit is dead. Fire on the last known tile, also when the tile is nil.
+-- Pre: E1 has a mark at (2, 2). Input: E1 dead, location nil, TSModStickyCheck().
 -- Exp: StartFire on the 5 tiles around (2, 2), the mark is removed.
 case("LUA-DT-28", function(w)
   local e = marked(w, "E1", 2, 2, 40)
@@ -388,8 +389,8 @@ case("LUA-DT-28", function(w)
   eq(w.env.TSMOD_STICKY.E1, nil, "mark")
 end)
 
--- LUA-DT-29. Summary: nil-location guard. The status is present and the tile is nil. The mark keeps its last tile.
--- Pre: E1 marked at (2, 2). Input: location nil, status present, TSModStickyCheck().
+-- LUA-DT-29. Summary: nil-location guard. The unit has the status, and the tile is nil. The mark keeps its last tile.
+-- Pre: E1 has a mark at (2, 2). Input: location nil, with the status, TSModStickyCheck().
 -- Exp: the mark stays at (2, 2), Err 0, no error log line.
 case("LUA-DT-29", function(w)
   local e = marked(w, "E1", 2, 2, 40)
@@ -403,15 +404,15 @@ case("LUA-DT-29", function(w)
   ok(not stubs.logged(w, "error"), "no error log line")
 end)
 
--- Makes the tile read of E1 raise an error, and runs the check n times.
+-- Makes the tile read of E1 give an error, and runs the check n times.
 local function failing_checks(w, n)
   marked(w, "E1", 2, 2, 40)
   w.raise.GetActorMapGridLocation = "boom"
   for _ = 1, n do w.env.TSModStickyCheck() end
 end
 
--- LUA-DT-30. Summary: error count 1 (interior value of "keep"). The mark stays.
--- Pre: E1 marked, the tile read raises. Input: TSModStickyCheck() 1 time.
+-- LUA-DT-30. Summary: error count 1 (a value in the range of "keep"). The mark stays.
+-- Pre: E1 has a mark, the tile read gives an error. Input: TSModStickyCheck() 1 time.
 -- Exp: the mark stays with Err 1, no log line.
 case("LUA-DT-30", function(w)
   failing_checks(w, 1)
@@ -422,7 +423,7 @@ case("LUA-DT-30", function(w)
 end)
 
 -- LUA-DT-31. Summary: error count 2 (boundary: last value of "keep"). The mark stays.
--- Pre: E1 marked, the tile read raises. Input: TSModStickyCheck() 2 times.
+-- Pre: E1 has a mark, the tile read gives an error. Input: TSModStickyCheck() 2 times.
 -- Exp: the mark stays with Err 2, no log line.
 case("LUA-DT-31", function(w)
   failing_checks(w, 2)
@@ -433,8 +434,8 @@ case("LUA-DT-31", function(w)
 end)
 
 -- LUA-DT-32. Summary: error count 3 (boundary: first value of "remove"). The check removes the mark.
--- Pre: E1 marked, the tile read raises. Input: TSModStickyCheck() 3 times.
--- Exp: the mark is removed, 1 log line "error in the sticky charge check, unit removed: E1 boom".
+-- Pre: E1 has a mark, the tile read gives an error. Input: TSModStickyCheck() 3 times.
+-- Exp: the mark is removed, 1 log line `"error in the sticky charge check, unit removed: E1 boom"`.
 case("LUA-DT-32", function(w)
   failing_checks(w, 3)
   eq(w.env.TSMOD_STICKY.E1, nil, "mark")
@@ -443,7 +444,7 @@ case("LUA-DT-32", function(w)
 end)
 
 -- LUA-DT-33. Summary: a check without an error sets the count to 0. Only errors in sequence count.
--- Pre: E1 marked. Input: 2 checks with an error, 1 good check, 2 checks with an error.
+-- Pre: E1 has a mark. Input: 2 checks with an error, 1 good check, 2 checks with an error.
 -- Exp: the mark stays with Err 2.
 case("LUA-DT-33", function(w)
   failing_checks(w, 2)
@@ -458,7 +459,7 @@ case("LUA-DT-33", function(w)
 end)
 
 -- LUA-DT-34. Summary: an error for 1 unit does not stop the check of a different unit.
--- Pre: E1 and E2 marked. The tile read of E1 raises. E2 lost the status and its HP.
+-- Pre: E1 and E2 have marks. The tile read of E1 gives an error. E2 has no status, and its HP decreased.
 -- Input: TSModStickyCheck(). Exp: fire around the tile of E2, the E2 mark is removed, the E1 mark stays with Err 1.
 case("LUA-DT-34", function(w)
   marked(w, "E1", 2, 2, 40)
@@ -473,8 +474,10 @@ end)
 
 -- LUA-DT-35. Summary: an error in the status read counts as an error. The mark stays (Err 1).
 -- Requirement: "An error does not remove the entry immediately" (comment above TSModStickyCheck).
--- Pre: E1 marked HP 40, status present, HP the same. Input: IsStatusEffectTriggered raises "boom", 1 check.
--- Exp: the mark stays with Err 1, no defuse log line. (DEFECT-LUA-1, now repaired: the check removed the mark as defused.)
+-- Pre: E1 has a mark, HP 40, with the status, HP the same.
+-- Input: IsStatusEffectTriggered gives the error "boom", 1 check.
+-- Exp: the mark stays with Err 1, no defuse log line.
+-- (DEFECT-LUA-1 is repaired. Before the repair, the check removed the mark as defused.)
 case("LUA-DT-35", function(w)
   marked(w, "E1", 2, 2, 40)
   w.raise.IsStatusEffectTriggered = "boom"
@@ -485,8 +488,8 @@ case("LUA-DT-35", function(w)
   eq(m.Err, 1, "error count")
 end)
 
--- Makes the status read of E1 raise an error, and runs the check n times. E1 lost HP, thus a status read
--- that gives "status gone" causes a false fire.
+-- Makes the status read of E1 give an error, and runs the check n times. The HP of E1 decreased, thus a status read
+-- that gives "status gone" causes an incorrect fire.
 local function failing_status_checks(w, n)
   local e = marked(w, "E1", 2, 2, 40)
   e.hp = 30
@@ -497,8 +500,9 @@ end
 
 -- LUA-DT-44. Summary: 3 status-read errors in sequence (boundary: first value of "remove"). The check removes the
 -- mark without a fire.
--- Pre: E1 marked at (2, 2) HP 40, now HP 30. Input: IsStatusEffectTriggered raises "boom", 3 checks.
--- Exp: the mark is removed, 1 log line "error in the sticky charge check, unit removed: E1 boom", no StartFire,
+-- Pre: E1 has a mark at (2, 2) HP 40, and the HP decreased to 30.
+-- Input: IsStatusEffectTriggered gives the error "boom", 3 checks.
+-- Exp: the mark is removed, 1 log line `"error in the sticky charge check, unit removed: E1 boom"`, no StartFire,
 -- no defuse log line.
 case("LUA-DT-44", function(w)
   failing_status_checks(w, 3)
@@ -509,7 +513,8 @@ case("LUA-DT-44", function(w)
 end)
 
 -- LUA-DT-45. Summary: 2 status-read errors (boundary: last value of "keep"), then a good read. The mark stays.
--- Pre: E1 marked at (2, 2) HP 40, now HP 30. Input: 2 checks with an error, then 1 check with the status present.
+-- Pre: E1 has a mark at (2, 2) HP 40, and the HP decreased to 30.
+-- Input: 2 checks with an error, then 1 check with the status.
 -- Exp: the mark stays with Err 0 and Hp 30, no StartFire, no log line.
 case("LUA-DT-45", function(w)
   failing_status_checks(w, 2)
@@ -524,8 +529,8 @@ case("LUA-DT-45", function(w)
   eq(#w.log, 0, "log lines")
 end)
 
--- LUA-DT-46. Summary: the mark and the check ask for status 34 (DELAY_DAMAGE) only (mock: call record).
--- Pre: E1 at (2, 2) with the status. Input: Dragan, ability SC, target (2, 2), then TSModStickyCheck().
+-- LUA-DT-46. Summary: the mark and the check examine only status 34 (DELAY_DAMAGE) (mock: call record).
+-- Pre: E1 at (2, 2) with the status. Input: Dragan, skill SC, target (2, 2), then TSModStickyCheck().
 -- Exp: E1 gets a mark. Each IsStatusEffectTriggered call has the arguments E1 and 34. There are 2 calls or more.
 case("LUA-DT-46", function(w)
   unit(w, "E1", "B", 2, 2, 40).sticky = true
@@ -543,8 +548,8 @@ case("LUA-DT-46", function(w)
 end)
 
 -- LUA-DT-47. Summary: an error in the status read at the mark. The unit gets no mark, and no error goes to the game.
--- Pre: enemy E1 at (2, 2) with the status. Input: Dragan, ability SC, target (2, 2), IsStatusEffectTriggered
--- raises "boom".
+-- Pre: enemy E1 at (2, 2) with the status. Input: Dragan, skill SC, target (2, 2), IsStatusEffectTriggered
+-- gives the error "boom".
 -- Exp: the return value is 7, TSMOD_STICKY is empty, no error log line.
 case("LUA-DT-47", function(w)
   unit(w, "E1", "B", 2, 2, 40).sticky = true
@@ -558,10 +563,10 @@ case("LUA-DT-47", function(w)
 end)
 
 ---------------------------------------------------------------------------------------------------
--- Sticky Charge: the wrappers of the turn flow
+-- `Sticky Charge`: the wrappers of the turn flow
 ---------------------------------------------------------------------------------------------------
 
--- Gives a case: the wrapper keeps the return value of the original, and the check runs after the original.
+-- Gives a test: the wrapper keeps the return value of the game function. The check runs after the game function.
 local function wrapper_case(id, name, args, expected)
   case(id, function(w)
     local e = marked(w, "E1", 2, 2, 40)
@@ -575,30 +580,30 @@ local function wrapper_case(id, name, args, expected)
 end
 
 -- LUA-DT-36. Summary: AutoAttackImpl keeps the return value (11) and its argument, then runs the check.
--- Pre: E1 marked, detonated. Input: AutoAttackImpl("U1"). Exp: 11, fire after the original call.
+-- Pre: the mark of E1 detonated. Input: AutoAttackImpl("U1"). Exp: 11, fire after the game function.
 wrapper_case("LUA-DT-36", "AutoAttackImpl", {"U1"}, 11)
 
 -- LUA-DT-37. Summary: DamageUnitsTrigger keeps the return value (12) and its 2 arguments, then runs the check.
--- Pre: E1 marked, detonated. Input: DamageUnitsTrigger("U1", "LIST"). Exp: 12, fire after the original call.
+-- Pre: the mark of E1 detonated. Input: DamageUnitsTrigger("U1", "LIST"). Exp: 12, fire after the game function.
 wrapper_case("LUA-DT-37", "DamageUnitsTrigger", {"U1", "LIST"}, 12)
 
 -- LUA-DT-38. Summary: OnPreStartActiveUnitCommandSelect keeps the return value (13), then runs the check.
--- Pre: E1 marked, detonated. Input: OnPreStartActiveUnitCommandSelect(). Exp: 13, fire after the original call.
+-- Pre: the mark of E1 detonated. Input: OnPreStartActiveUnitCommandSelect(). Exp: 13, fire after the game function.
 wrapper_case("LUA-DT-38", "OnPreStartActiveUnitCommandSelect", {}, 13)
 
 -- LUA-DT-39. Summary: OnEndActiveUnitTurn keeps the return value (14), then runs the check.
--- Pre: E1 marked, detonated. Input: OnEndActiveUnitTurn(). Exp: 14, fire after the original call.
+-- Pre: the mark of E1 detonated. Input: OnEndActiveUnitTurn(). Exp: 14, fire after the game function.
 wrapper_case("LUA-DT-39", "OnEndActiveUnitTurn", {}, 14)
 
 -- LUA-DT-40. Summary: CheckTrapAndSlipAfterAction keeps the return value (7), then runs the check.
--- Pre: E1 marked, detonated. Input: CheckTrapAndSlipAfterAction("U1"). Exp: 7, fire after the original call.
+-- Pre: the mark of E1 detonated. Input: CheckTrapAndSlipAfterAction("U1"). Exp: 7, fire after the game function.
 wrapper_case("LUA-DT-40", "CheckTrapAndSlipAfterAction", {"U1"}, 7)
 
 ---------------------------------------------------------------------------------------------------
 -- Release log (TSMOD_RLOG)
 ---------------------------------------------------------------------------------------------------
 
--- LUA-DT-41. Summary: TSMOD_RLOG is absent (no release_log mod). The blast occurs without an error.
+-- LUA-DT-41. Summary: TSMOD_RLOG is missing (no release_log mod). The blast occurs without an error.
 -- Pre: trap at (3, 4), TSMOD_RLOG nil. Input: activationTrap("STEP").
 -- Exp: the return value is 2, the 5 fire tiles.
 case("LUA-DT-41", function(w)
@@ -608,8 +613,8 @@ case("LUA-DT-41", function(w)
   eq(stubs.fire_tiles(w), stubs.cross(3, 4), "fire tiles")
 end)
 
--- LUA-DT-42. Summary: TSMOD_RLOG raises an error. The error does not go to the game.
--- Pre: trap at (3, 4), TSMOD_RLOG raises "log down". Input: activationTrap("STEP").
+-- LUA-DT-42. Summary: TSMOD_RLOG gives an error. The error does not go to the game.
+-- Pre: trap at (3, 4), TSMOD_RLOG gives the error "log down". Input: activationTrap("STEP").
 -- Exp: the return value is 2, the 5 fire tiles, the hook called TSMOD_RLOG.
 case("LUA-DT-42", function(w)
   w.raise.TSMOD_RLOG = "log down"

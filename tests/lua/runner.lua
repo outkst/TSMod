@@ -1,11 +1,11 @@
 -- Test runner for the stub-based Lua tests of TSMod (Lua 5.1).
 --
--- Usage: lua5.1 runner.lua TEST_FILE [CASE_ID|all|list] [MOD_FILE]
---   TEST_FILE  a test file that returns {mod = "mods/.../x.lua", cases = {{id = ..., fn = ...}, ...}}
---   CASE_ID    1 case, or "all" (the default). "list" prints the ID of each case, 1 on each line, and runs no case.
---   MOD_FILE   the mod file to test. The default is T.mod, relative to the repository root.
--- The runner prints 1 line for each case: "PASS <id>" or "FAIL <id>: <message>".
--- The exit code is 1 if a case fails or if the case is not found. Else it is 0.
+-- Command: `lua5.1 runner.lua TEST_FILE [CASE_ID|all|list] [MOD_FILE]`
+--   `TEST_FILE`  a test file that returns `{mod = "mods/.../x.lua", cases = {{id = ..., fn = ...}, ...}}`
+--   `CASE_ID`    1 test, or `all` (the default). `list` prints the ID of each test, 1 on each line, and runs no test.
+--   `MOD_FILE`   the mod file to test. The default is `T.mod`, relative to the root of the repository.
+-- The runner prints 1 line for each test: `PASS <id>` or `FAIL <id>: <message>`.
+-- The exit code is 1 if a test is not satisfactory, or if the runner does not find the test. If not, it is 0.
 
 local function tsmod_dir_of(path)
   return (string.gsub(path, "[/\\][^/\\]*$", ""))
@@ -35,13 +35,13 @@ local failed, ran = 0, 0
 for _, c in ipairs(T.cases) do
   if want == "all" or want == c.id then
     ran = ran + 1
-    -- Setup: a new world and a new copy of the mod for each case.
+    -- Setup: a new world and a new copy of the mod for each test.
     local w = stubs.new()
     local ok, err = pcall(function()
       stubs.load(w, mod_file)
       c.fn(w)
     end)
-    -- Teardown: remove the state of the case.
+    -- Teardown: remove the data of the test.
     stubs.reset(w)
     if ok then
       print("PASS " .. c.id)

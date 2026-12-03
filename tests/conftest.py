@@ -1,4 +1,4 @@
-"""Shared pytest setup: puts tools/ on the import path, so that tests can import saveeditor and the other tools."""
+"""Pytest setup for all tests: it puts `tools/` on the import path. Thus, the tests can import `saveeditor`."""
 import os
 import sys
 

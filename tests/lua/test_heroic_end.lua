@@ -1,6 +1,6 @@
 -- Stub-based tests for mods/landroi_heroic_end/src/battlebase_append.lua (Heroic End).
--- Each case gets a new world and a new copy of the mod (runner.lua). Thus the cases can run in any sequence.
--- Each case has a comment: summary, preconditions (pre), input, and expected result (exp).
+-- Each test gets a new world and a new copy of the mod (runner.lua). Thus the tests can run in all sequences.
+-- Each test has a comment: summary, preconditions (pre), input, and the result that the test must get (exp).
 
 local stubs = require("stubs")
 local eq, ok = stubs.eq, stubs.ok
@@ -32,7 +32,7 @@ local function buffs(w)
   return table.concat(out, " ")
 end
 
--- Gives true if the case did nothing of Heroic End: no buffs, no damage, no KO calls, no log line.
+-- Gives `true` if the test did nothing of Heroic End: no buffs, no damage, no KO calls, no log line.
 local function untouched(w)
   return #stubs.calls_of(w, "AddBuffDebuffToUnit") == 0 and #stubs.calls_of(w, "ApplyDamage") == 0
     and #stubs.calls_of(w, "CheckHpZero") == 0 and #stubs.calls_of(w, "CheckTriggerHPZeroFromSlipDamage") == 0
@@ -40,7 +40,7 @@ local function untouched(w)
 end
 
 ---------------------------------------------------------------------------------------------------
--- The trigger condition
+-- The start condition
 ---------------------------------------------------------------------------------------------------
 
 -- LUA-HE-1. Summary: a different unit uses the skill id. The wrapper does nothing and keeps the return value.
@@ -51,8 +51,8 @@ case("LUA-HE-1", function(w)
   ok(untouched(w), "no Heroic End action")
 end)
 
--- LUA-HE-2. Summary: Landroi uses a different ability. The wrapper does nothing and keeps the return value.
--- Pre: battle, InfoGopId = BATTLE_ABILITY_POWER_SHOOT_N008 (no P). Input: Landroi. Exp: 7, nothing occurs.
+-- LUA-HE-2. Summary: Landroi uses a different skill. The wrapper does nothing and keeps the return value.
+-- Pre: battle, `InfoGopId = BATTLE_ABILITY_POWER_SHOOT_N008` (no P). Input: Landroi. Exp: 7, nothing occurs.
 case("LUA-HE-2", function(w)
   battle(w)
   w.env.l_SelectedAttackInfo = {InfoGopId = "BATTLE_ABILITY_POWER_SHOOT_N008"}
@@ -60,7 +60,7 @@ case("LUA-HE-2", function(w)
   ok(untouched(w), "no Heroic End action")
 end)
 
--- LUA-HE-3. Summary: l_SelectedAttackInfo is nil. The wrapper does nothing, raises no error, and keeps the value.
+-- LUA-HE-3. Summary: l_SelectedAttackInfo is nil. The wrapper does nothing, gives no error, and keeps the value.
 -- Pre: battle, l_SelectedAttackInfo nil. Input: Landroi. Exp: 7, nothing occurs.
 case("LUA-HE-3", function(w)
   battle(w)
@@ -69,8 +69,8 @@ case("LUA-HE-3", function(w)
   ok(untouched(w), "no Heroic End action")
 end)
 
--- LUA-HE-4. Summary: the right unit and the right id. The wrapper returns 0, not the value of the original.
--- Pre: battle, the original returns 7. Input: Landroi. Exp: 0, the original runs 1 time with Landroi.
+-- LUA-HE-4. Summary: the right unit and the right id. The wrapper returns 0, not the value of the game function.
+-- Pre: battle, the game function returns 7. Input: Landroi. Exp: 0, the game function runs 1 time with Landroi.
 case("LUA-HE-4", function(w)
   battle(w)
   eq(w.env.CheckTrapAndSlipAfterAction(LANDROI), 0, "return value")
@@ -79,8 +79,8 @@ case("LUA-HE-4", function(w)
   eq(calls[1].args[1], LANDROI, "original argument")
 end)
 
--- LUA-HE-5. Summary: the original runs before the buffs (the skill resolves first).
--- Pre: battle. Input: Landroi. Exp: the original call comes before the first AddBuffDebuffToUnit call.
+-- LUA-HE-5. Summary: the game function runs before the buffs (the skill resolves first).
+-- Pre: battle. Input: Landroi. Exp: the call to the game function comes before the first AddBuffDebuffToUnit call.
 case("LUA-HE-5", function(w)
   battle(w)
   w.env.CheckTrapAndSlipAfterAction(LANDROI)
@@ -139,8 +139,8 @@ case("LUA-HE-10", function(w)
   ok(not stubs.logged(w, "error"), "no error log line")
 end)
 
--- LUA-HE-11. Summary: the effect call raises an error. The buffs and the KO continue.
--- Pre: battle, SpawnEffectMapGridCoord raises "boom". Input: Landroi.
+-- LUA-HE-11. Summary: the effect call gives an error. The buffs and the KO continue.
+-- Pre: battle, SpawnEffectMapGridCoord gives the error "boom". Input: Landroi.
 -- Exp: 4 buff calls, ApplyDamage on Landroi, no error log line.
 case("LUA-HE-11", function(w)
   battle(w)
@@ -152,7 +152,7 @@ case("LUA-HE-11", function(w)
 end)
 
 -- LUA-HE-12. Summary: GetUnitNameList gives nil. No buffs, but the KO of Landroi continues.
--- Pre: battle, GetUnitNameList raises no error and gives nil. Input: Landroi.
+-- Pre: battle, GetUnitNameList gives no error and gives nil. Input: Landroi.
 -- Exp: no buff calls, ApplyDamage(Landroi, 30), the return value is 0.
 case("LUA-HE-12", function(w)
   battle(w)
@@ -225,8 +225,9 @@ case("LUA-HE-17", function(w)
   ok(not stubs.logged(w, "error"), "no error log line")
 end)
 
--- LUA-HE-18. Summary: the fallback KO goes through the game path. The slip check gives false, thus CheckHpZero runs.
--- Pre: battle, ApplyDamage kills, CheckTriggerHPZeroFromSlipDamage gives false. Input: Landroi.
+-- LUA-HE-18. Summary: the fallback KO goes through the game path. CheckTriggerHPZeroFromSlipDamage gives `false`,
+-- thus CheckHpZero runs.
+-- Pre: battle, ApplyDamage kills, CheckTriggerHPZeroFromSlipDamage gives `false`. Input: Landroi.
 -- Exp: log line "Landroi is down", RequestUpdatePlayerInfo 1 time, CheckHpZero(Landroi) 1 time.
 case("LUA-HE-18", function(w)
   battle(w)
@@ -241,8 +242,8 @@ case("LUA-HE-18", function(w)
   eq(hz[1].args[1], LANDROI, "CheckHpZero argument")
 end)
 
--- LUA-HE-19. Summary: the slip check gives true. CheckHpZero does not run.
--- Pre: battle, ApplyDamage kills, CheckTriggerHPZeroFromSlipDamage gives true. Input: Landroi.
+-- LUA-HE-19. Summary: CheckTriggerHPZeroFromSlipDamage gives `true`. CheckHpZero does not run.
+-- Pre: battle, ApplyDamage kills, CheckTriggerHPZeroFromSlipDamage gives `true`. Input: Landroi.
 -- Exp: no CheckHpZero call.
 case("LUA-HE-19", function(w)
   battle(w)
@@ -267,8 +268,8 @@ end)
 -- Errors and the release log
 ---------------------------------------------------------------------------------------------------
 
--- LUA-HE-21. Summary: AddBuffDebuffToUnit raises an error. The hook logs it and returns 0.
--- Pre: battle, AddBuffDebuffToUnit raises "boom". Input: Landroi.
+-- LUA-HE-21. Summary: AddBuffDebuffToUnit gives an error. The hook logs it and returns 0.
+-- Pre: battle, AddBuffDebuffToUnit gives the error "boom". Input: Landroi.
 -- Exp: the return value is 0, log line "heroic end: error boom".
 case("LUA-HE-21", function(w)
   battle(w)
@@ -277,8 +278,8 @@ case("LUA-HE-21", function(w)
   ok(stubs.logged(w, "heroic end: error boom"), "error log line")
 end)
 
--- LUA-HE-22. Summary: ApplyDamage raises an error. The hook logs it and returns 0.
--- Pre: battle, ApplyDamage raises "boom". Input: Landroi.
+-- LUA-HE-22. Summary: ApplyDamage gives an error. The hook logs it and returns 0.
+-- Pre: battle, ApplyDamage gives the error "boom". Input: Landroi.
 -- Exp: the return value is 0, log line "heroic end: error boom", no CheckHpZero.
 case("LUA-HE-22", function(w)
   battle(w)
@@ -288,7 +289,7 @@ case("LUA-HE-22", function(w)
   eq(#stubs.calls_of(w, "CheckHpZero"), 0, "CheckHpZero calls")
 end)
 
--- LUA-HE-23. Summary: TSMOD_RLOG is absent. The hook does its work without an error.
+-- LUA-HE-23. Summary: TSMOD_RLOG is missing. The hook does its work without an error.
 -- Pre: battle, TSMOD_RLOG nil. Input: Landroi. Exp: 0, 4 buff calls, CheckHpZero 1 time.
 case("LUA-HE-23", function(w)
   battle(w)
@@ -298,8 +299,8 @@ case("LUA-HE-23", function(w)
   eq(#stubs.calls_of(w, "CheckHpZero"), 1, "CheckHpZero calls")
 end)
 
--- LUA-HE-24. Summary: TSMOD_RLOG raises an error. The error does not stop the hook.
--- Pre: battle, TSMOD_RLOG raises "log down". Input: Landroi.
+-- LUA-HE-24. Summary: TSMOD_RLOG gives an error. The error does not stop the hook.
+-- Pre: battle, TSMOD_RLOG gives the error "log down". Input: Landroi.
 -- Exp: 0, 4 buff calls, CheckHpZero 1 time, the hook called TSMOD_RLOG.
 case("LUA-HE-24", function(w)
   battle(w)
@@ -310,9 +311,9 @@ case("LUA-HE-24", function(w)
   ok(#stubs.calls_of(w, "TSMOD_RLOG") >= 1, "TSMOD_RLOG calls")
 end)
 
--- LUA-HE-25. Summary: the original raises an error. The wrapper does not hide the error of the game.
--- Pre: battle, the original CheckTrapAndSlipAfterAction raises "orig". Input: Landroi.
--- Exp: the call raises "orig", and no buffs occur.
+-- LUA-HE-25. Summary: the game function gives an error. The wrapper does not hide the error of the game.
+-- Pre: battle, the game function CheckTrapAndSlipAfterAction gives "orig". Input: Landroi.
+-- Exp: the call gives the error "orig", and no buffs occur.
 case("LUA-HE-25", function(w)
   battle(w)
   w.raise.CheckTrapAndSlipAfterAction = "orig"

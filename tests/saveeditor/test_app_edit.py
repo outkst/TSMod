@@ -1,8 +1,8 @@
-"""Tests of the App: edit with undo steps, restore of the open file, and the clear view after a failed open.
+"""Tests of the App: a change with undo steps, a restore of the open file, and the clear view after an open error.
 
-Test case IDs: SE-APP-<n>. The Tk root is hidden (withdraw). The message boxes and the pick dialog are stubs,
-the process check is a stub, and the background load of the game tables does nothing (App.T stays None). The
-environment variables point the App at a save folder and a data folder in tmp_path.
+Test IDs: SE-APP-<n>. The Tk root is hidden (`withdraw`). The message boxes and the pick dialog are stubs.
+The process check is also a stub. The background load of the game tables does nothing (`App.T` stays `None`). The
+environment variables point the App at a save folder and a data folder in `tmp_path`.
 """
 import os
 import tkinter as tk
@@ -12,14 +12,14 @@ import pytest
 from saveeditor import app, checks, model, safety
 from saveeditor.checks import DANGER, RISKY, SAFE
 
-# The action handlers that a user can start from the tabs (the list of the clear_view fix).
+# The action handlers that a user can start from the tabs (the list of the `clear_view` repair).
 HANDLERS = ('apply_unit_stats', 'apply_conv', 'apply_gold', 'learn', 'unlearn', 'toggle_flag', 'edit_item',
             'add_item', 'remove_item', 'edit_stock', 'restock_all', 'edit_order', 'learn_all', 'promote', 'demote',
             'export_unit', 'unbuy', 'set_story', 'edit_var', 'change_squad', 'fix_issue', 'write_slot')
 
 
 class Dialogs:
-    """Stubs for the message boxes. It records each call. askyesno gives `answer`."""
+    """Stubs for the message boxes. It records each call. `askyesno` gives `answer`."""
 
     def __init__(self):
         self.calls = []
@@ -47,8 +47,8 @@ def dialogs(monkeypatch):
 def tk_root():
     """1 hidden Tk root for the module.
 
-    Each test makes its own App on it (make_app), and the teardown removes the App's widgets and pending
-    callbacks. A new tk.Tk() for each test sometimes fails on Windows (Tcl cannot read its library files).
+    Each test makes an App on it (`make_app`), and the teardown removes the widgets and the pending callbacks of the
+    App. On Windows, a new `tk.Tk()` for each test is sometimes not satisfactory (Tcl cannot read its library files).
     """
     try:
         root = tk.Tk()
@@ -69,7 +69,7 @@ def _reset_root(root):
 
 @pytest.fixture
 def make_app(tmp_path, monkeypatch, dialogs, tk_root):
-    """Factory: make_app(save_dir) gives a new App on the hidden root. Its widgets are removed after the test."""
+    """Factory: `make_app(save_dir)` gives a new App on the hidden root. The teardown removes its widgets."""
     def make(save_dir):
         monkeypatch.setenv('TSMOD_EDITOR_SAVEDIR', str(save_dir))
         monkeypatch.setenv('TSMOD_EDITOR_DATA', str(tmp_path / 'editor_data'))
@@ -84,7 +84,7 @@ def make_app(tmp_path, monkeypatch, dialogs, tk_root):
 
 @pytest.fixture
 def opened(make_app, any_save):
-    """An App with a copy of a real save open."""
+    """An App with a copy of a game save open."""
     a = make_app(os.path.dirname(any_save))
     a.open_path(any_save)
     assert a.save is not None
@@ -92,16 +92,16 @@ def opened(make_app, any_save):
 
 
 def _gold_edit(a, delta=1):
-    """An edit function that changes the gold by delta."""
+    """A change function that changes the gold by `delta`."""
     return lambda: a.save.set_i32(a.save.gold_at, a.save.gold + delta, 'gold', SAFE)
 
 
-# ------------------------------------------------------------------------------------------------ edit
+# ------------------------------------------------------------------------------------------------ `edit`
 def test_edit_without_save_sets_status_and_returns_false(make_app, tmp_path):
-    """SE-APP-1: edit with no open save sets a status text, returns False, and does not call fn.
+    """SE-APP-1: `edit` with no open save sets a status text, returns `False`, and does not call `fn`.
 
-    Preconditions: an App on an empty save folder (no save open). Input: edit(SAFE, 'x', fn).
-    Expected: False, the status 'No save is open...', fn not called, no message box.
+    Preconditions: an App on an empty save folder (no save open). Input: `edit(SAFE, 'x', fn)`.
+    Result: `False`, the status 'No save is open...', `fn` not called, no message box.
     """
     empty = tmp_path / 'empty'
     empty.mkdir()
@@ -114,10 +114,10 @@ def test_edit_without_save_sets_status_and_returns_false(make_app, tmp_path):
 
 @pytest.mark.saves
 def test_edit_with_change_adds_one_undo_step(opened):
-    """SE-APP-2: an edit that changes the save adds 1 undo step and sets dirty.
+    """SE-APP-2: a change to the save adds 1 undo step and sets `dirty`.
 
-    Preconditions: a real save open, no undo steps. Input: edit(SAFE, 'gold', gold + 1).
-    Expected: True, 1 undo step, dirty True, gold + 1.
+    Preconditions: a game save open, no undo steps. Input: `edit(SAFE, 'gold', gold + 1)`.
+    Result: `True`, 1 undo step, `dirty` is `True`, gold + 1.
     """
     a = opened
     gold = a.save.gold
@@ -128,10 +128,11 @@ def test_edit_with_change_adds_one_undo_step(opened):
 
 @pytest.mark.saves
 def test_edit_without_change_adds_no_undo_step(opened):
-    """SE-APP-3: an edit that changes nothing adds no undo step (regression, empty undo step).
+    """SE-APP-3: an `edit` call that changes nothing adds no undo step (regression, empty undo step).
 
-    Preconditions: a real save open with 1 edit (1 undo step). Input: edit(SAFE, 'none', a function that does nothing).
-    Expected: True, still 1 undo step, the same plaintext.
+    Preconditions: a game save open with 1 change (1 undo step).
+    Input: `edit(SAFE, 'none', ...)` with an empty function.
+    Result: `True`, 1 undo step at this time, the same plaintext.
     """
     a = opened
     a.edit(SAFE, 'gold', _gold_edit(a))
@@ -143,10 +144,10 @@ def test_edit_without_change_adds_no_undo_step(opened):
 
 @pytest.mark.saves
 def test_edit_without_change_keeps_redo_steps(opened):
-    """SE-APP-4: an edit that changes nothing keeps the redo steps (regression, empty undo step).
+    """SE-APP-4: an `edit` call that changes nothing keeps the redo steps (regression, empty undo step).
 
-    Preconditions: a real save open, 1 edit, then undo (1 redo step). Input: edit with a function that does nothing.
-    Expected: 1 redo step, and redo gives back the edit.
+    Preconditions: a game save open, 1 change, then undo (1 redo step). Input: `edit` with an empty function.
+    Result: 1 redo step, and redo gives back the change.
     """
     a = opened
     gold = a.save.gold
@@ -160,10 +161,10 @@ def test_edit_without_change_keeps_redo_steps(opened):
 
 @pytest.mark.saves
 def test_edit_failure_undoes_half_change(opened, dialogs):
-    """SE-APP-5: when fn fails after a part of its change, edit gives back the save as it was before.
+    """SE-APP-5: if `fn` stops after a part of its change, `edit` gives back the save as it was before.
 
-    Preconditions: a real save open, not dirty. Input: fn changes the gold, then raises ValueError.
-    Expected: False, 1 error message, the original plaintext, dirty False, no history, no undo step.
+    Preconditions: a game save open, not dirty. Input: `fn` changes the gold, then gives a `ValueError`.
+    Result: `False`, 1 error message, the initial plaintext, `dirty` is `False`, no history, no undo step.
     """
     a = opened
     plain = a.save.plaintext()
@@ -180,10 +181,10 @@ def test_edit_failure_undoes_half_change(opened, dialogs):
 
 @pytest.mark.saves
 def test_edit_failure_with_system_exit_is_caught(opened, dialogs):
-    """SE-APP-6: a SystemExit from fn (tsunits layout errors) is caught and rolled back like other errors.
+    """SE-APP-6: `edit` catches a `SystemExit` from `fn` (`tsunits` layout errors) and undoes it, as for other errors.
 
-    Preconditions: a real save open. Input: fn changes the gold, then raises SystemExit.
-    Expected: False, no SystemExit out of edit, the original gold.
+    Preconditions: a game save open. Input: `fn` changes the gold, then gives a `SystemExit`.
+    Result: `False`, no `SystemExit` out of `edit`, the initial gold.
     """
     a = opened
     gold = a.save.gold
@@ -198,10 +199,10 @@ def test_edit_failure_with_system_exit_is_caught(opened, dialogs):
 
 @pytest.mark.saves
 def test_edit_dangerous_declined_does_nothing(opened, dialogs):
-    """SE-APP-7: a Dangerous edit asks first. With No, fn is not called and no undo step is added.
+    """SE-APP-7: a Dangerous change shows a question first. With No, `fn` is not called and no undo step is added.
 
-    Preconditions: a real save open, askyesno answers No. Input: edit(DANGER, 'x', fn).
-    Expected: False, 1 question, fn not called, no undo step.
+    Preconditions: a game save open, `askyesno` answers No. Input: `edit(DANGER, 'x', fn)`.
+    Result: `False`, 1 question, `fn` not called, no undo step.
     """
     a = opened
     dialogs.answer = False
@@ -214,10 +215,10 @@ def test_edit_dangerous_declined_does_nothing(opened, dialogs):
 # ------------------------------------------------------------------------------------------------ restore
 @pytest.fixture
 def restore_ready(opened, monkeypatch):
-    """(App, restore function): the open App with 1 backup of its save folder, and a pick dialog stub.
+    """(App, restore function): the open App with 1 backup of its save folder, and a stub for the pick dialog.
 
-    The restore function selects the backup and calls App.restore. The selection must be made directly before
-    the call: each refresh_all rebuilds the backup list, and that removes the selection.
+    The restore function selects the backup and calls `App.restore`. Select the backup directly before the call.
+    Each `refresh_all` call makes the backup list again, and that removes the selection.
     """
     a = opened
     a.backup_now()
@@ -241,11 +242,12 @@ def restore_ready(opened, monkeypatch):
 
 @pytest.mark.saves
 def test_restore_open_file_reopens_it(restore_ready, dialogs):
-    """SE-APP-8: a restore of the file that is open opens it again: the edits that are not written are gone.
+    """SE-APP-8: a restore of the open file opens it again. The changes that are not written are gone.
 
-    Preconditions: a real save open with 1 edit (dirty), a backup of the folder before the edit.
+    Preconditions: a game save open with 1 change (dirty), a backup of the folder before the change.
     Input: restore of the open file from that backup.
-    Expected: a new Save object, not dirty, the old gold. The question told that the edits are discarded.
+    Result: a new `Save` object, not dirty, the gold from before the change. The question told that the changes
+    will be discarded.
     """
     a, do_restore = restore_ready
     gold = a.save.gold
@@ -260,10 +262,10 @@ def test_restore_open_file_reopens_it(restore_ready, dialogs):
 
 @pytest.mark.saves
 def test_restore_failed_without_file_change_keeps_edits(restore_ready, monkeypatch, dialogs):
-    """SE-APP-9: a restore that stops before it changes the file (game running) keeps the open save and its edits.
+    """SE-APP-9: a restore that stops before it changes the file (the game is on) keeps the open save and its changes.
 
-    Preconditions: a real save open with 1 edit, the game-running stub answers True at the restore.
-    Input: restore. Expected: the same Save object, still dirty, and the last dialog is an error message.
+    Preconditions: a game save open with 1 change. At the restore, the `game_running` stub gives `True`.
+    Input: restore. Result: the same `Save` object, dirty at this time, and the last dialog is an error message.
     """
     a, do_restore = restore_ready
     a.edit(SAFE, 'gold', _gold_edit(a, 100))
@@ -276,10 +278,10 @@ def test_restore_failed_without_file_change_keeps_edits(restore_ready, monkeypat
 
 @pytest.mark.saves
 def test_restore_failed_reopen_clears_view(restore_ready, monkeypatch):
-    """SE-APP-10: when the file does not open after the restore, the App has no save and the tabs are empty.
+    """SE-APP-10: if the file does not open after the restore, the App has no save and the tabs are empty.
 
-    Preconditions: a real save open, 1 unit selected, model.Save raises after the restore.
-    Input: restore. Expected: save None, the status 'could not be opened after the restore', no unit rows,
+    Preconditions: a game save open, 1 unit selected, `model.Save` gives an error after the restore.
+    Input: restore. Result: save `None`, the status 'could not be opened after the restore', no unit rows,
     no unit selection, and an empty variable list.
     """
     a, do_restore = restore_ready
@@ -300,7 +302,7 @@ def test_restore_failed_reopen_clears_view(restore_ready, monkeypatch):
 
 
 def _select_row(tv, iid=None, values=()):
-    """Selects the row iid (or the first row) of a tree. If the tree has no row, it adds a test row first."""
+    """Selects the row `iid` (or the first row) of a tree. If the tree has no row, it adds a test row first."""
     rows = tv.get_children()
     if iid is None or not tv.exists(iid):
         iid = rows[0] if rows else tv.insert('', 'end', iid='TEST_ROW', values=values)
@@ -310,14 +312,14 @@ def _select_row(tv, iid=None, values=()):
 
 @pytest.mark.saves
 def test_handlers_after_failed_open_raise_nothing(opened, monkeypatch):
-    """SE-APP-11: after a failed open clears the view, the selections are gone and no action handler raises an error.
+    """SE-APP-11: after an open error clears the view, the selections are gone and no action handler gives an error.
 
-    Preconditions: a real save open. 1 unit, 1 flag, 1 item, 1 script variable, 1 Quietus order, and 1 issue
-    (a test row with a fix) are selected, and the add-item box has an id. Thus each handler can get to code that
-    uses self.save. Then save None and an open_path that fails (model.Save raises). The text dialogs are stubs.
-    Input: each handler in HANDLERS.
-    Expected: no unit, flag, item, variable, order, or issue selection, an empty issue list, and no exception
-    from any handler.
+    Preconditions: a game save open. These items are selected: 1 unit, 1 flag, 1 item, 1 script variable,
+    1 Quietus order, and 1 issue (a test row with a repair). The add-item box has an id. Thus each handler can
+    get to code that uses `self.save`. Then save is `None`, and `open_path` is not satisfactory (`model.Save`
+    gives an error). The text dialogs are stubs. Input: each handler in `HANDLERS`.
+    Result: no unit, flag, item, variable, order, or issue selection, an empty issue list, and no exception
+    from the handlers.
     """
     a = opened
     path = a.path
@@ -358,14 +360,14 @@ def test_handlers_after_failed_open_raise_nothing(opened, monkeypatch):
 @pytest.mark.saves
 @pytest.mark.parametrize('call', ['insert_unit_record', 'set_map_value', 'remove_map_entry'])
 def test_edit_bad_reparse_after_direct_change_restores_save(opened, dialogs, monkeypatch, call):
-    """SE-APP-12: these 3 functions change s1 before the reparse. When the reparse gives an error, App.edit gives
+    """SE-APP-12: these 3 functions change `s1` before the reparse. If the reparse gives an error, `App.edit` gives
     back the save as it was.
 
-    Preconditions: a real save open, not dirty. The first reparse gives ParseError, and the next reparses are correct.
-    Input: edit(RISKY, ...) with insert_unit_record (a copy of the first record with a new id),
-    set_map_value('items', a new key, 1), or remove_map_entry('items', the first key).
-    Expected: False, 1 error message, the bad reparse was called, the original plaintext, dirty False, no history,
-    no undo step.
+    Preconditions: a game save open, not dirty. The first reparse gives `ParseError`, and the next reparses are correct.
+    Input: `edit(RISKY, ...)` with `insert_unit_record` (a copy of the first record with a new id),
+    `set_map_value('items', a new key, 1)`, or `remove_map_entry('items', the first key)`.
+    Result: `False`, 1 error message, the bad reparse was called, the initial plaintext, `dirty` is `False`,
+    no history, no undo step.
     """
     a = opened
     s = a.save
