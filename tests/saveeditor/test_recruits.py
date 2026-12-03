@@ -24,6 +24,7 @@ def _fresh_copy(save_of_version, version):
 
 
 @pytest.mark.saves
+@pytest.mark.gamedata
 @pytest.mark.parametrize('version', [0x34, 0x39])
 def test_add_recruits_round_trips(save_of_version, game_tables, tmp_path, version):
     """SE-REC-1: the recruits that the add writes are in the file after a new parse (regression, 0x34 saves).
@@ -31,7 +32,7 @@ def test_add_recruits_round_trips(save_of_version, game_tables, tmp_path, versio
     Preconditions: a copy of a save of the version, and the game tables with the TSMod pak.
     Input: the add for each recruit in `recruit_plan`, as the App does it. Then an encode, a write, and a new parse.
     Result: the unit count is correct. `tsunits` finds the same records. Each recruit has its record bytes, level 1
-    or 2, its TSMod class and weapon, and the party state 0. The add adds no Dangerous finding.
+    or 2, its TSMod class and weapon, and the party value 0. The add adds no Dangerous finding.
     """
     T = game_tables
     if not T.mod_paks:
