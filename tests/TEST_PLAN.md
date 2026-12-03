@@ -21,9 +21,10 @@ The tests use these markers:
 
 | Marker | The test must have | If it is not available |
 |---|---|---|
-| `saves` | Saves in `TSMOD_TEST_SAVES`. If that variable has no value, saves in `tests/saves/` and `tests/fixtures/saves/`. | The test does not run. |
+| `saves` | Saves in `TSMOD_TEST_SAVES`. If that variable has no value, saves in `tests/saves/` and `tests/fixtures/saves/`. | The test does not run. If `TSMOD_TEST_SAVES` gives a folder that is not there, each save test gives a test error. |
 | `gamedata` | The game pak, from `TSMOD_EDITOR_PAKS` or the installed game. | The test does not run. |
 | `lua` | Lua 5.1 in `tools/lua51/` or in `TSMOD_LUA51`. The values `none`, `off`, and an empty value stop the Lua tests. | The test does not run. If `TSMOD_LUA51` gives a path with no file, each Lua test gives a test error. |
+| Tk (not a marker) | A Tk display for the App tests. | The test does not run. If `TSMOD_REQUIRE_TK` has a value (not empty and not `0`), each App test gives a test error. CI sets `TSMOD_REQUIRE_TK=1`. |
 
 Before a change, the tests write a copy of each save to a temporary folder. The tests do not write to the save folder. Only the 2 saves in `tests/fixtures/saves/` are in git.
 
@@ -144,8 +145,11 @@ These test doubles replace the external systems:
 
 - The game saves come from the folder in `TSMOD_TEST_SAVES`. If that variable has no value, they come from `tests/saves/` and from the 2 saves in `tests/fixtures/saves/`. A session fixture reads each file 1 time. It gets the version from the decrypted header, not from the file name. Each test writes a copy to its `tmp_path`. No test writes to the folder of the user.
 - If the folder in `TSMOD_TEST_SAVES` has save files (not SystemData), but no file gives a version, the catalog fixture gives a failure, not a skip. A skip in this condition can hide a defect in the decrypt.
+- If `TSMOD_TEST_SAVES` gives a folder that is not there, the catalog fixture gives a failure, not a skip. The value is incorrect, and a skip can hide that error. An empty value uses the default folders.
+- If 2 save folders have a file with the same bytes, the catalog keeps 1 copy. The fixture compares the SHA-256 values of the files.
 - Slot 1 (`SaveData_0`) is not in the catalog. The safety code locks it.
 - The App tests use 1 hidden Tk root for each module. Each test makes a new App on it. The teardown removes the widgets and the pending callbacks. A new `tk.Tk()` for each test sometimes gave errors on Windows.
+- If Tk has no display, the App tests do not run. If `TSMOD_REQUIRE_TK` has a value (not empty and not `0`), the Tk root fixture gives a failure, not a skip. Thus, CI cannot skip the App tests when its display setup has a defect.
 - The tests are satisfactory in the usual order and in the opposite order.
 
 ### Tests

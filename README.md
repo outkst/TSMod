@@ -15,7 +15,7 @@ Patriatte, Plinius, Rufus, Silvio, Sorsley, Svarog, Sycras, Symon, and Thalas.
 
 Each recruit uses the moves that the character has in the game. Each recruit also has new moves that are
 correct for that character. The recruits get promotions with medals, as the primary characters do. Each recruit has a weapon, an upgrade tree, and a weapon
-skill. Each recruit has new battle sprites and menu sprites, which include sprites on a horse. The
+skill. Each recruit has its own battle sprites and menu sprites, which include sprites on a horse. The
 [characters/](characters/README.md) page gives the classes, the moves, the weapon tree, and the stats of each recruit.
 
 - **New Game:** you do not do a step. All 20 recruits come into your army immediately after the battle of Chapter 1
@@ -31,15 +31,15 @@ skill. Each recruit has new battle sprites and menu sprites, which include sprit
 ## Cut-content battles
 
 The game files contain 9 battles that the developers removed. You can play them from the **Story Battles** list.
-Their titles have "(Cut Content)" at the end.
+Their titles have "(Cut Content)" at the start.
 
 | Battle | Description |
 |---|---|
-| The Tourney Final | The last part of the tourney in Chapter 2. Serenoa and Roland battle with Maxwell and Julio for the title. |
+| The Tourney Final | The last part of the tourney in Chapter 2. Serenoa and Roland battle against Maxwell and Julio for the title. |
 | Roland's Defiance | A duel from Chapter 17. If the vote selects the plan of Benedict, Roland and Serenoa are the only 2 units in the duel. |
 | Frederica's Defiance | The same duel, when the vote selects the plan of Roland. |
 | Benedict's Defiance | The same duel, when the vote selects the plan of Frederica. |
-| Routing the Roselle (Draft) | A draft of the battle with Jerrom on a previous map. It has rain, barricades, and Rufus on your side. |
+| Routing the Roselle (Draft) | A draft of the battle against Jerrom on a previous map. It has rain, barricades, and Rufus on your side. |
 | The Norzelia River (Test) | A test version of the battle on the ship of Avlora. The battle is almost the same, but a basic polygon staircase replaces the boarding mechanic. |
 | Fighting Idore (Early) | A previous version of the battle at the waterfall. It has a different Hyzantine force, and Roselle fighters are also enemies. |
 | Fighting Lyla (Early) | A previous version of the battle in the streets of Hyzante, with a different enemy force. |
@@ -92,10 +92,11 @@ To install the mod, do these steps:
 4. Open `TRIANGLE_STRATEGY\Content\Paks`.
 5. Copy `TSMod_P.pak` into that folder, adjacent to `TRIANGLE_STRATEGY-WindowsNoEditor.pak`. Do not change the name.
 6. Put the `SaveEditor` folder in a location that you select.
-7. On Windows, start the editor with `TSMod Save Editor.bat`. Python 3.11 or newer is necessary. If Python is not installed, the editor can install it
-   for you.
-8. On Steam Deck / Linux, double-click `TSMod Save Editor.sh`. As an alternative, run `sh "TSMod Save Editor.sh"` in a
-   terminal.
+7. Start the editor:
+   - On Windows, double-click `TSMod Save Editor.bat`. Python 3.11 or newer is necessary. If Python is not installed,
+     the editor can install it for you.
+   - On Steam Deck / Linux, double-click `TSMod Save Editor.sh`. As an alternative, run `sh "TSMod Save Editor.sh"`
+     in a terminal.
 
 **Steam Deck:** [STEAM_DECK.md](STEAM_DECK.md) gives a procedure with all the steps.
 
@@ -113,8 +114,8 @@ cloud. Steam can also upload a save with mod data. Then the pak is necessary on 
 - A save with the recruits loads only when the pak is installed. Do not remove the pak while you play such a save.
 - To remove the mod, delete `TSMod_P.pak`. Then play saves that you made before you installed the mod, or play a
   backup.
-- The weapon trees of the recruits cost only gold. The Materials screen of the game has space for only a set number
-  of characters.
+- The weapon trees of the recruits cost only gold, because the Materials screen of the game has space for only a
+  set number of characters.
 - The roster and the smithy lists show Exharme and Clarus on foot. In battle and in the menus that show information about a unit, they are
   on a horse.
 - **Crash reports:** in the save editor, click **Export crash logs…** on the Overview tab. Attach the zip file to
@@ -136,7 +137,7 @@ Each claim in these documents has a tag:
 - **[tested]**: a test in the game shows it.
 - **[read]**: the data or the scripts of the game show it.
 - **[community]**: other modders gave a report about it.
-- **[inferred]**: the author thinks that it is correct.
+- **[inferred]**: the author used other facts to find it. No test shows it.
 
 ## Building from source
 
@@ -147,7 +148,9 @@ The repository also contains some changed game assets, because the build puts th
 
 - The 6 levels of the cut battles (`mods/cut_battles/maps/out/`).
 - The trap actor of Dragan, and its actor table (`mods/dragan_trap/src/`).
-- The Lua XOR key of the game (`lub_key.bin`).
+
+The repository also contains the Lua XOR key of the game (`lub_key.bin`). The tools use this key to decrypt the scripts
+and to encrypt them again.
 
 You must have these items to build the mod:
 
@@ -159,10 +162,10 @@ You must have these items to build the mod:
 - The Lua scripts of the game, in the 3 types that the build uses:
   1. Extract the scripts from the game pak into `extracted_lub/`. They stay encrypted.
      Use `python tools/tspak.py extract <game pak> extracted_lub LuaScriptBin`.
-  2. Decrypt the scripts with `tools/lubcrypt.py dec`. This tool uses the 256-byte XOR key `lub_key.bin` in the
-     root of the repository.
-  3. Decompile the scripts with unluac into `decompiled/`. Keep the folder structure below `LuaScriptBin/Src/`.
-     Run unluac with Java for each file: `java -jar unluac.jar <file.lub> > <file.lua>`.
+  2. Decrypt each script into `decrypted_lub/` with `python tools/lubcrypt.py dec <in.lub> <out.luac>`. This tool uses
+     the 256-byte XOR key `lub_key.bin` in the root of the repository.
+  3. Decompile the decrypted scripts with unluac into `decompiled/`. Keep the folder structure below
+     `LuaScriptBin/Src/`. Run unluac with Java for each file: `java -jar unluac.jar <file.luac> > <file.lua>`.
      The build adds the Lua hooks to the end of these sources.
 - The data tables of the game as JSON (`python tools/dump_tables.py`, into `data/tables/`). They are necessary only when
   you make a recruit again with `tools/gen_recruit.py`.
@@ -184,6 +187,10 @@ To run the unit tests, use `python -m pytest` in the root of the repository. For
 
 - The save tests use the 2 saves in `tests/fixtures/saves/`. They also use the copies of your saves in `tests/saves/`.
   [tests/saves/README.md](tests/saves/README.md) tells you how to add copies.
+- To use a different save folder, set `TSMOD_TEST_SAVES` to that folder. If the folder is not there, the save tests give
+  a failure.
+- The game-data tests read the game paks from `TSMOD_EDITOR_PAKS` or from the game that you installed. Without the
+  game, these tests do not run (for example, in CI).
 - For the Lua tests, Lua 5.1 is necessary. Put it in `tools/lua51/` or on the `PATH`, or set `TSMOD_LUA51`.
 - [tests/TEST_PLAN.md](tests/TEST_PLAN.md) gives the test plan.
 - GitHub Actions runs the tests on each push to `main` and on each pull request (`.github/workflows/tests.yml`).

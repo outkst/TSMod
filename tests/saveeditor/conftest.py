@@ -4,11 +4,12 @@ Game saves come from the folder in the `TSMOD_TEST_SAVES` environment variable. 
 come from `tests/saves/` (local copies, see `tests/saves/README.md`) and from `tests/fixtures/saves/` (2 saves in
 git, 1 of version 0x34 and 1 of version 0x39). The tests do not write to these folders: a session fixture reads
 each file 1 time, and each test gets a copy in its `tmp_path`. If the folders have no saves, pytest skips the
-tests that use saves.
+tests that use saves. If `TSMOD_TEST_SAVES` gives a folder that is not there, these tests fail.
 
 Game data (the pak files) comes from `TSMOD_EDITOR_PAKS` or from the installed game (`tools/local_paths.json`).
 If there is no pak folder, pytest skips the tests that use game data.
 """
+import hashlib
 import os
 import struct
 
@@ -56,9 +57,19 @@ DEFAULT_SAVES_DIRS = (os.path.join(TESTS_DIR, 'saves'), os.path.join(TESTS_DIR, 
 
 
 def _test_saves_dirs():
-    """The folder in `TSMOD_TEST_SAVES`, else the default folders. Only the folders that are there."""
+    """The folder in `TSMOD_TEST_SAVES`, else the default folders that are there.
+
+    If `TSMOD_TEST_SAVES` gives a folder that is not there, the function gives a failure, not a skip. The value is
+    incorrect, and a skip can hide that error. An empty value uses the default folders.
+    """
     env = os.environ.get('TSMOD_TEST_SAVES', '')
-    return [d for d in ((env,) if env else DEFAULT_SAVES_DIRS) if os.path.isdir(d)]
+    if env:
+        if not os.path.isdir(env):
+            pytest.fail(f'TSMOD_TEST_SAVES={env!r}: that folder does not exist. Set TSMOD_TEST_SAVES to a folder '
+                        'with saves, or remove the value to use tests/saves/ and tests/fixtures/saves/.',
+                        pytrace=False)
+        return [env]
+    return [d for d in DEFAULT_SAVES_DIRS if os.path.isdir(d)]
 
 
 @pytest.fixture(scope='session')
@@ -87,9 +98,10 @@ def save_catalog():
                 candidates.append(name)
             with open(os.path.join(folder, name), 'rb') as f:
                 data = f.read()
-            if data in seen:
+            digest = hashlib.sha256(data).digest()
+            if digest in seen:
                 continue
-            seen.add(data)
+            seen.add(digest)
             version = _game_data_version(data)
             if version is not None:
                 out.append(SaveFile(name, data, version))
@@ -115,7 +127,7 @@ def save_of_version(save_catalog, tmp_path):
         found = [s for s in save_catalog if s.version == version]
         found.sort(key=lambda s: (not s.name.startswith('TRIANGLE_STRATEGY-SaveData_'), s.name))
         if not found:
-            pytest.skip(f'no save of version {version:#x} in TSMOD_TEST_SAVES')
+            pytest.skip(f'no save of version {version:#x} in the save folders')
         return found[0].copy_to(folder or tmp_path / 'saves')
     return make
 
