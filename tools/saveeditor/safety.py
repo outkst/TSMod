@@ -152,6 +152,16 @@ class Safety:
         if '-pin' in backup_path: return backup_path
         new = backup_path + '-pin'; os.rename(backup_path, new); return new
 
+    @staticmethod
+    def manifest_hash(backup_path, filename):
+        """The SHA-256 of filename that the manifest of the backup records. IOError if the manifest has no hash for it."""
+        try:
+            with open(os.path.join(backup_path, 'manifest.json')) as f:
+                return json.load(f)['files'][filename].upper()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            raise IOError(f'the manifest of the backup has no hash for {filename}, so the backup cannot be checked. '
+                          'Nothing was changed.') from None
+
     def restore(self, backup_path, filename, save_dir):
         try:
             if game_running(): raise RuntimeError('Close the game first: it can overwrite a restored save.')
@@ -159,7 +169,11 @@ class Safety:
             dst = os.path.join(save_dir, filename)
             if self.is_locked(dst) and not self.slot1_unlocked: raise PermissionError(self.locked_reason(dst))
             data = open(src, 'rb').read()            # read first: the backup below must never prune the source
-            want = hashlib.sha256(data).hexdigest().upper()
+            want = self.manifest_hash(backup_path, filename)
+            # Compare the file with its hash in the manifest before any change. A damaged backup must not replace the save.
+            if hashlib.sha256(data).hexdigest().upper() != want:
+                raise IOError(f'{filename} in the backup does not match the hash in its manifest: the backup is damaged. '
+                              'Nothing was changed.')
             self.backup(save_dir, f'before restoring {filename} from {os.path.basename(backup_path)}', keep=backup_path)
             tmp = dst + '.tsmod_tmp'
             open(tmp, 'wb').write(data)
@@ -183,8 +197,12 @@ class Safety:
             except (Exception, SystemExit) as e:         # tsunits reports layout problems as SystemExit
                 os.remove(tmp)
                 raise model.ParseError(f'the edited save does not parse: {e}') from None
-            bdir = self.backup(save_dir, f'before writing {os.path.basename(dest_path)}')
-            os.replace(tmp, dest_path)
+            try:
+                bdir = self.backup(save_dir, f'before writing {os.path.basename(dest_path)}')
+                os.replace(tmp, dest_path)
+            except BaseException:
+                if os.path.exists(tmp): os.remove(tmp)   # do not keep the temp file in the save folder after an error
+                raise
         finally:
             self.slot1_unlocked = False                  # the unlock is for one attempt, whatever happens
         if sha256(dest_path) != hashlib.sha256(blob).hexdigest().upper(): raise IOError('written file does not match')
