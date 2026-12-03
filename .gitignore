@@ -19,6 +19,9 @@
 !/tests/
 /tests/**/__pycache__/
 /tests/**/*.sav
+# tests/saves/ holds local copies of saves for the tests. Only its README goes into git.
+/tests/saves/*
+!/tests/saves/README.md
 
 # Mod sources (data edits and Lua; the game's own files are never included)
 !/mods/

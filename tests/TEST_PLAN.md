@@ -14,14 +14,14 @@ This plan gives the unit tests of the save editor (`tools/saveeditor`) and the s
 To run all tests, do these steps:
 
 1. Install Python 3.11 or a subsequent version, and `pytest`.
-2. Optional: set `TSMOD_TEST_SAVES` to a folder with copies of your saves.
+2. Optional: copy your saves into `tests/saves/`. The file `tests/saves/README.md` tells where the game keeps the saves. To use a different folder, set `TSMOD_TEST_SAVES`.
 3. In the root folder of the repository, type `python -m pytest`.
 
 The tests use these markers:
 
 | Marker | The test must have | If it is not available |
 |---|---|---|
-| `saves` | A folder with saves in `TSMOD_TEST_SAVES`. | The test does not run. |
+| `saves` | Saves in `TSMOD_TEST_SAVES`, or in `tests/saves/` if that variable has no value. | The test does not run. |
 | `gamedata` | The game pak, from `TSMOD_EDITOR_PAKS` or the installed game. | The test does not run. |
 | `lua` | Lua 5.1 in `tools/lua51/` or in `TSMOD_LUA51`. The values `none`, `off`, and an empty value stop the Lua tests. | The test does not run. If `TSMOD_LUA51` gives a path with no file, each Lua test gives a test error. |
 
@@ -150,7 +150,7 @@ These test doubles replace the external systems:
 
 ### Test data and independence
 
-- The game saves come from the folder in `TSMOD_TEST_SAVES`. A session fixture reads each file 1 time. It gets the version from the decrypted header, not from the file name. Each test writes a copy to its `tmp_path`. No test writes to the folder of the user.
+- The game saves come from the folder in `TSMOD_TEST_SAVES`, or from `tests/saves/` if that variable has no value. A session fixture reads each file 1 time. It gets the version from the decrypted header, not from the file name. Each test writes a copy to its `tmp_path`. No test writes to the folder of the user.
 - If the folder in `TSMOD_TEST_SAVES` has save files (not SystemData), but no file gives a version, the catalog fixture gives a failure, not a skip. A skip in this condition can hide a defect in the decrypt.
 - Only with `python -O`, the catalog fixture gives a skip in this condition, because of DEFECT-SE-4. SE-MODEL-54 shows the defect.
 - Slot 1 (`SaveData_0`) is not in the catalog. The safety code locks it.

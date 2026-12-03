@@ -1,8 +1,9 @@
 """Fixtures for the save editor tests.
 
-Game saves come from the folder in the `TSMOD_TEST_SAVES` environment variable. The tests do not write to that
-folder: a session fixture reads each file 1 time, and each test gets a copy in its `tmp_path`. If the
-variable is not set, or if the folder is not there, pytest skips the tests that use saves.
+Game saves come from the folder in the `TSMOD_TEST_SAVES` environment variable. If the variable has no value, they
+come from `tests/saves/` (see `tests/saves/README.md`). The tests do not write to that folder: a session fixture
+reads each file 1 time, and each test gets a copy in its `tmp_path`. If the folder has no saves, pytest skips the
+tests that use saves.
 
 Game data (the pak files) comes from `TSMOD_EDITOR_PAKS` or from the installed game (`tools/local_paths.json`).
 If there is no pak folder, pytest skips the tests that use game data.
@@ -48,14 +49,19 @@ def _game_data_version(data):
     return struct.unpack_from('<H', plain, 4)[0]
 
 
+# The default save folder: tests/saves/. Git ignores the save files in it.
+DEFAULT_SAVES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'saves')
+
+
 def _test_saves_dir():
-    d = os.environ.get('TSMOD_TEST_SAVES', '')
-    return d if d and os.path.isdir(d) else ''
+    """The folder in `TSMOD_TEST_SAVES`, else `tests/saves/`. An empty string if the folder is not there."""
+    d = os.environ.get('TSMOD_TEST_SAVES', '') or DEFAULT_SAVES_DIR
+    return d if os.path.isdir(d) else ''
 
 
 @pytest.fixture(scope='session')
 def save_catalog():
-    """All game-data saves in `TSMOD_TEST_SAVES`, as `SaveFile` objects in the sequence of their names.
+    """All game-data saves in the save folder (`TSMOD_TEST_SAVES` or `tests/saves/`), as `SaveFile` objects in the sequence of their names.
 
     The fixture only reads the game folder. The version comes from the decrypted header (`tssave`). It does not
     come from the file name or from `model.Save`, which parses the full file. Thus, a defect in the parser causes
@@ -66,7 +72,7 @@ def save_catalog():
     """
     src = _test_saves_dir()
     if not src:
-        pytest.skip('TSMOD_TEST_SAVES is not set or is not a folder: the tests that need real saves are skipped')
+        pytest.skip('no save folder: put copies of saves in tests/saves/ or set TSMOD_TEST_SAVES')
     out = []
     candidates = []
     for name in sorted(os.listdir(src)):
