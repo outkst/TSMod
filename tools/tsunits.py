@@ -116,7 +116,7 @@ def inject(target, template, uid, out):
 def set_string(target, uid, old, new, out, replace_all=False, first=False):
     """Replace an FString value (exact match) inside a unit's record, e.g. its battle-param id.
     Exactly one occurrence unless replace_all; first=True replaces only the first one (the learned-ability list
-    precedes the passive-effect cache, Test 14 layout notes in SAVE_FORMAT.md)."""
+    precedes the passive-effect cache, layout notes in SAVE_FORMAT.md)."""
     data, props, plain = _load(target)
     a, n = tssave.sections(plain)[0][1]; s1 = plain[a:a + n]
     co, recs, end = records(s1)
@@ -175,7 +175,7 @@ def add_weapon_skill(target, uid, skill, out):
 
 
 def learned_list(rec):
-    """Find the learned-ability list in a unit record [read, Test 21e]: int32 count, then per entry
+    """Find the learned-ability list in a unit record [read]: int32 count, then per entry
     [i32 flag][i32 0][u8 0][FString ability]; flag meaning unknown (1 on every Resist and most passives, 0 on most commands; Sycras's Detain has 1). Followed by the passive-effect
     cache, whose entries don't fit this shape. Returns (count_pos, end_pos, [(flag, name)]) for the last match."""
     best = None
@@ -210,7 +210,7 @@ def add_learned(target, uid, ability, passive, out):
 
 
 def passive_cache(rec, end):
-    """The passive cache right after the learned list [read, Test 28]: int32 count, then per entry
+    """The passive cache right after the learned list [read]: int32 count, then per entry
     [i32 0][FString ability][i32 0][FString CorrectParam] (e.g. INVALID_FLAME -> BATTLE_CORRECTPARAM_ABILITY_INVALID_FLAME
     on Svarog). Returns (end_pos, [(start, stop, ability, correctparam)])."""
     p = end; cnt = struct.unpack_from('<i', rec, p)[0]; p += 4; ents = []
@@ -232,7 +232,7 @@ def _record(target, uid):
 
 
 def remove_learned(target, uid, ability, out):
-    """Remove an ability from a unit's learned list and, if present, from its passive cache (kit change, Test 28)."""
+    """Remove an ability from a unit's learned list and, if present, from its passive cache (kit change)."""
     rec = _record(target, uid); cpos, end, ents = learned_list(rec)
     if ability not in [x[1] for x in ents]: raise SystemExit(f'{uid} has no {ability}')
     body = b''.join(struct.pack('<iiB', f, 0, 0) + fstring(nm) for f, nm in ents if nm != ability)
@@ -254,7 +254,7 @@ def add_passive(target, uid, ability, correctparam, out):
 
 def set_level(target, uid, level, out):
     """Set a unit's level (EXP to 0) in its stat block (SAVE_FORMAT.md: 16 int32 at record +84, level first).
-    Stats are copies the game recomputes on level-up and battle entry. Cleanup test 17, 2026-11-20."""
+    Stats are copies the game recomputes on level-up and battle entry. Cleanup test, 2026-11-20."""
     rec = _record(target, uid); blk = rec[84:84 + 64]
     lv, ex = struct.unpack_from('<ii', blk)
     if not (1 <= lv <= 99): raise SystemExit(f'unexpected stat block in {uid} (level {lv})')
@@ -279,7 +279,7 @@ def summary(path, uid):
 
 def unresolved_ids(path, build_out):
     """Ids anywhere in the save (unit records AND saved battle state) that match no row in the vanilla table dump
-    (data/tables) or in a build's staged tables. Run before every install (Test 23 crash: a removed ability id in
+    (data/tables) or in a build's staged tables. Run before every install (in a test, a removed ability id in
     slot 2's saved battle state crashed the load). Vanilla saves also carry a few non-row ids; compare with slot 1."""
     import glob, json, dtparse
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

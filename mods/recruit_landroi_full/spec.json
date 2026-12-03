@@ -72,7 +72,7 @@
   },
   {
    "id": "BATTLE_ABILITY_POWER_SHOOT_N008P",
-   "note": "Heroic End (user, 2026-11-19): replaces Last Stand under the same id, so saves that registered Last Stand become Heroic End. Test 32 variant B (user's pick): the skill's own attack is an ally-targeted 100%-max-HP hit on himself, so the forecast shows his HP draining to 0 and the game KOs him through the normal damage path. mods/landroi_heroic_end Lua then buffs every ally for 2 turns (fallback KO if he survives). 2026-11-22 (user: Yes, both): bIgnoreDef and fPower 2.0, because in Test 45b the hit drained only ~50% (reduced, likely by his magic defense) and the fallback KO looked abrupt.",
+   "note": "Heroic End (user, 2026-11-19): replaces Last Stand under the same id, so saves that registered Last Stand become Heroic End. Variant B (user's pick): the skill's own attack is an ally-targeted 100%-max-HP hit on himself, so the forecast shows his HP draining to 0 and the game KOs him through the normal damage path. mods/landroi_heroic_end Lua then buffs every ally for 2 turns (fallback KO if he survives). 2026-11-22 (user: Yes, both): bIgnoreDef and fPower 2.0, because in a test the hit drained only ~50% (reduced, likely by his magic defense) and the fallback KO looked abrupt.",
    "copy_from": "BATTLE_ABILITY_MOV_UP",
    "name": "Heroic End",
    "help": "Fall in battle. Every ally gains strength, magic, defense, magic defense, accuracy, evasion, luck and speed for 2 turns.",

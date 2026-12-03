@@ -397,8 +397,8 @@ class Save:
         rec2 = rec[:cpos] + struct.pack('<i', len(ents) - 1) + out + rec[end:]
         # Only the learned list changes. The passive-effect cache after it is left as it is: its entries are ability
         # objects in a per-class layout (the save reader calls each object's own Serialize), which this editor can't
-        # parse for most classes (review finding I: 194 of 338 removals failed on a late-game save). The game takes
-        # passive effects from the learned list and keeps a stale cache entry unused [tested, Test 15: Sycras's
+        # parse for most classes (194 of 338 removals failed on a late-game save). The game takes
+        # passive effects from the learned list and keeps a stale cache entry unused [tested: Sycras's
         # TP_PLUS/AUTO_HEAL stayed in the cache without effect, and the record loaded and played normally].
         self.splice(s, e, rec2, f'{uid}: unlearn {ability}', status)
 

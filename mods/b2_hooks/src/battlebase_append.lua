@@ -1,12 +1,12 @@
 
--- [TSMod] Batch B2 hooks (mods/batchB2_final.md, 2026-11-19).
--- Gale of State (Thalas, BATTLE_ABILITY_CYCLONE_N103P): a wind cone (no thaw class: it crashed on a cone, Test 34). Before the cast (BeginPlaySequenceForBattle) the hook
+-- [TSMod] Batch B2 hooks (2026-11-19).
+-- Gale of State (Thalas, BATTLE_ABILITY_CYCLONE_N103P): a wind cone (no thaw class: it crashed on a cone [tested]). Before the cast (BeginPlaySequenceForBattle) the hook
 --   reads which squares in the cone burn (IsBurning(x, y)) or are frozen (IsFreezing(x, y)) [read: +f0c250 / +f0c550 take
 --   grid x, y]; after it (CheckTrapAndSlipAfterAction) each of those carries 2 squares further along the cast direction:
 --   StartFire there (lights only burnable squares) or StartFreeze. The original
 --   squares keep their state. Cone approximated as distance 1..3 from Thalas with half-width (distance - 1), like Whirlwind's.
 -- Salt Tax (Sorsley, BATTLE_ABILITY_TORNADO_N202P): every enemy hit pays 10 x the battle's recommended level in gold
---   (GetLastMainBattleRecommendLevel; Lua can't read a unit's level), dropped as one purse on his square (Test 34b probe).
+--   (GetLastMainBattleRecommendLevel; Lua can't read a unit's level), dropped as one purse on his square (a test probe).
 local TSMOD_B2_THALAS, TSMOD_B2_GALE = "UNIT_MASTER_CH_N103", "BATTLE_ABILITY_CYCLONE_N103P"
 local TSMOD_B2_SORSLEY, TSMOD_B2_TAX = "UNIT_MASTER_CH_N202", "BATTLE_ABILITY_TORNADO_N202P"
 TSMOD_B2_GALE_PLAN = nil
@@ -54,8 +54,8 @@ local function tsmod_b2_salt_tax()
   local ok, lv = pcall(GetLastMainBattleRecommendLevel)
   if not ok or type(lv) ~= "number" or lv < 1 then lv = 30 end
   local total = n * 10 * math.floor(lv)
-  -- Test 34b probe: the tribute lands as a purse on Sorsley's own square, so the game's own pick-up pop-up can show it
-  -- (pick-ups are native; whether a unit standing on the square collects it is what the test checks).
+  -- Probe: the tribute lands as a purse on Sorsley's own square, so the game's own pick-up pop-up can show it
+  -- (pick-ups are native; whether a unit standing on the square collects it is what the probe checks).
   local purse = 50
   for _, a in ipairs({50, 100, 150, 200, 300, 400, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 4000, 5000}) do
     if a <= total then purse = a end

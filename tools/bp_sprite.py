@@ -1,6 +1,6 @@
 """Edit a character blueprint's sprite variants: Character/<id>/BP_<id>, SpriteManagerComponent.FlipbookOverrideDatas.
 
-[read + Test 12, 2026-11-16] FlipbookOverrideDatas = Map<ENeweraFlipbookOverrideType, {AdditionalUnitHeight,
+[read + tested 2026-11-16] FlipbookOverrideDatas = Map<ENeweraFlipbookOverrideType, {AdditionalUnitHeight,
 SubTypeIdString (frame folder, e.g. "TypeHorse"), AnimationDatas}>. The actor only uses variants listed here; any
 other requested variant (e.g. HORSE_RANK2 for a promoted cavalry unit) falls back to plain on-foot DEFAULT.
 Hossabara (P017): HORSE->TypeHorse, HORSE_RANK2->TypeHorse, HORSE_RANK3->TypeHorse_Rank3. Exharme (N204): HORSE only.

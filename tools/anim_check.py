@@ -1,6 +1,6 @@
 """Offline check: will an ability's animation render on a given character's sprite?
 
-[tested Test 14, 2026-11-16] An ability's AttackParam.FlipbookId -> AnimationAssetTable row -> ATK_* NeweraAnimationData.
+[tested 2026-11-16] An ability's AttackParam.FlipbookId -> AnimationAssetTable row -> ATK_* NeweraAnimationData.
 That asset references flipbooks in one of two ways:
   * generic:  /Game/Newera/Character/000/<flipbook>  -> swapped at runtime for the unit's own frames of that group
               (Character/<id>/Frames/<group>NN_*). Unit lacks the group => grey placeholder frames.
@@ -98,7 +98,7 @@ def check(char, fid, anims=None, have=None):
                 warn.append(f'{cid} prop/weapon flipbook')    # held item or thrown prop, not the body sprite
             else:
                 bad.append(f'plays {cid} sprite')
-    # Test 14 exception: Wolffort's Aegis (Cover_P001, needs atkswd0a) looked fine on Symon, who only has atktsd0a.
+    # Exception [tested]: Wolffort's Aegis (Cover_P001, needs atkswd0a) looked fine on Symon, who only has atktsd0a.
     return ('OK' if not bad else 'BAD') + (' (warn)' if warn and not bad else ''), sorted(set(bad + warn))
 
 

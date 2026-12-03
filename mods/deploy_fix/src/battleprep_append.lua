@@ -1,7 +1,7 @@
 -- [TSMod] deploy_fix (2/2): keep cursor placement on the deploy screen working for TSMod recruits.
 -- The game (exe +efd990) puts the first unit picked in the unit-list menu on the square under the cursor, but takes its
 -- name from the menu's own list, which rebuilds names as "UNIT_MASTER_CH_P%03d" from the character number. For a
--- recruit that name doesn't exist and the game crashes (mods/TESTING.md, 2026-11-23). Every other unit is placed on
+-- recruit that name doesn't exist and the game crashes (tested in game, 2026-11-23). Every other unit is placed on
 -- the first empty square in the battle's square order (+d3dd30), using the real names from the script's list.
 -- So when that crash case applies, this places the units in an order (with stand-ins if needed) that makes the game's
 -- safe path put the added unit on the cursor square: the same result as the game's own cursor placement.

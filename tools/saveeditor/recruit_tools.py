@@ -1,5 +1,4 @@
-"""TSMod recruit records in a save: remove, back up, restore, and scrub every TSMod trace (user design 2026-11-23;
-mods/recruit_records_proposal.md).
+"""TSMod recruit records in a save: remove, back up, restore, and scrub every TSMod trace (user design 2026-11-23).
 
 What a save holds for a recruit [read 2026-11-23]: everything is inside the character's own unit record (level,
 EXP, stats, class, learned moves, weapon, tree purchases, weapon skills, equipped accessories, squad byte end-6,
@@ -9,7 +8,7 @@ equipped ones included [inferred from every count >= the units wearing it]), so 
 owned and unequipped; restoring a record into a save that owns fewer adds the missing ones.
 
 Refused: Continue saves (header byte 0x0A = 2) and any save with TSMod ids outside the recruit records (a suspended
-battle references deployed units; the Test 23 crash came from such state).
+battle references deployed units; a crash in a test came from such state).
 """
 import base64, datetime, json, os, re
 

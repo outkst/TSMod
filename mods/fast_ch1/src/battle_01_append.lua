@@ -1,4 +1,4 @@
--- [TSMod] fast_ch1: optional fast Chapter 1 battle (user, 2026-11-22; mods/fast_ch1_proposal.md).
+-- [TSMod] fast_ch1: optional fast Chapter 1 battle (user, 2026-11-22).
 -- On only when the save's flag TEST_FLAG is set (the save editor's "Fast Chapter 1 battle" checkbox; the game itself
 -- never sets or reads that leftover developer flag). Off: this battle is exactly vanilla.
 -- Inside the battle only: every enemy starts with 1 HP, the battle is won as soon as any enemy is defeated, and the

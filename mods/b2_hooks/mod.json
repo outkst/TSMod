@@ -1,6 +1,6 @@
 {
  "name": "TSMod_B2_Hooks",
- "note": "Batch B2 Lua (mods/batchB2_final.md): Thalas's Gale of State carries fire and ice 2 squares downwind (StartFire / StartFreeze, terrain read with IsBurning / IsFreezing before the cast); Sorsley's Salt Tax (Test 34b probe) drops one gold purse on his own square: total = 10 x the battle's recommended level per enemy hit, rounded down to the purse ladder (ITEM_DROP_TSMOD_SALTTAX<n>G rows, copies of a treasure drop with only ITEM_MONEY). Puddles can't be carried: no Lua query reads wet squares [read].",
+ "note": "Batch B2 Lua: Thalas's Gale of State carries fire and ice 2 squares downwind (StartFire / StartFreeze, terrain read with IsBurning / IsFreezing before the cast); Sorsley's Salt Tax (a test probe) drops one gold purse on his own square: total = 10 x the battle's recommended level per enemy hit, rounded down to the purse ladder (ITEM_DROP_TSMOD_SALTTAX<n>G rows, copies of a treasure drop with only ITEM_MONEY). Puddles can't be carried: no Lua query reads wet squares [read].",
  "lua_append": {
   "src/battlebase_append.lua": "Newera_Handling/Battle/BattleBase"
  },

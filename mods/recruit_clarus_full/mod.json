@@ -4382,14 +4382,14 @@
     "HORSE_RANK2",
     "HORSE_RANK3"
    ],
-   "note": "animation assets for the new variants, like P017's / Exharme's (Test 12h)"
+   "note": "animation assets for the new variants, like P017's / Exharme's"
   },
   {
    "char": "N301",
    "frames_from": "TypeHorse",
    "to_folder": "",
    "only": "UIC_",
-   "note": "menu fix: menus read Frames/UIC_* by path [tested 12e]"
+   "note": "menu fix: menus read Frames/UIC_* by path [tested]"
   }
  ],
  "bp_sprite": [
@@ -4400,7 +4400,7 @@
     "HORSE_RANK2",
     "HORSE_RANK3"
    ],
-   "note": "BP_N301 lists only HORSE; promoted cavalry asks for HORSE_RANK2/3 and falls back to on foot (Exharme, Test 12h)."
+   "note": "BP_N301 lists only HORSE; promoted cavalry asks for HORSE_RANK2/3 and falls back to on foot (Exharme [tested])."
   }
  ]
 }

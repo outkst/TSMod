@@ -182,7 +182,7 @@ class MoreTabs:
                   lambda: story.recruit_now(self.save, self.T, uids, rec if like_game else None, RISKY))
 
     # ------------------------------------------------------------------------------------------ recruit records
-    # Remove / back up / restore / scrub (recruit_tools; mods/recruit_records_proposal.md). Remove, restore and scrub
+    # Remove / back up / restore / scrub (recruit_tools). Remove, restore and scrub
     # edit the open save in memory like every other edit (Write to slot writes it, after a full backup); back up
     # writes .tsrecruit files only.
     def _recruit_checklist(self, title, intro, uids, preselect=True, extra=None):

@@ -3,14 +3,14 @@
 
   SAFE       consistent with the game's rules
   RISKY      legal but unusual: the game may recompute it, the story may not expect it, or it's untested
-  DANGER     likely to crash the load or corrupt the save (e.g. an id no table has: Test 23)
+  DANGER     likely to crash the load or corrupt the save (e.g. an id no table has [tested])
 """
 import re
 
 SAFE, RISKY, DANGER = 'safe', 'risky', 'danger'
 ORDER = {DANGER: 0, RISKY: 1, SAFE: 2}
 LEVEL_CAP = 50                       # party level cap in the shipped game
-SHOWN_LEARNED = 7                    # the unit screens list at most 7 learned class moves (Test 38)
+SHOWN_LEARNED = 7                    # the unit screens list at most 7 learned class moves [tested]
 ID_PATTERN = (rb'(?<![A-Z0-9_])(?:BATTLE_(?:ABILITY|JOB|WEAPON|UNITPARAM|ACCESSARY|ARMOR|INFO|STATUSEFFECT|ATTACKPARAM|'
               rb'CORRECTPARAM|ORDER)|ITEM|UNIT_MASTER|QUEST_INFO)_[A-Z0-9_]+')
 # Ids that vanilla saves carry without a table row (seen in the untouched 100% save, 2026-11-20).
@@ -82,7 +82,7 @@ def unknown_ids(T, blob):
 
 def record_status(T, uid, blob):
     """Rating for adding/replacing a whole unit record: Dangerous if it carries any id the installed game and mod lack
-    (the Test 23 crash), else Risky (it keeps the source save's class, weapon and moves)."""
+    (this crashed the load in a test), else Risky (it keeps the source save's class, weapon and moves)."""
     bad = unknown_ids(T, blob)
     if uid not in T.all_ids and uid not in bad: bad = [uid] + bad
     if bad:
@@ -170,7 +170,7 @@ def report(save, T):
             out.append(Finding(DANGER, 'Story', 'SCENARIO_ANCHOR', f'{a} is not a story point'))
     except KeyError:
         out.append(Finding(DANGER, 'Story', 'SCENARIO_ANCHOR', 'missing'))
-    # every id anywhere in the save (unit records and saved battle state), Test 23
+    # every id anywhere in the save (unit records and saved battle state)
     seen = {x.decode() for x in re.findall(ID_PATTERN, save.plaintext())}
     for rid in sorted(seen - T.all_ids):
         if rid.startswith('ITEM_DROP') or rid.startswith('ITEM_MONEY'): continue

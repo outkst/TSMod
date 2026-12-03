@@ -3664,7 +3664,7 @@
    "frames_from": "TypeHorse",
    "to_folder": "",
    "only": "UIC_",
-   "note": "menu fix [tested 12e]"
+   "note": "menu fix [tested]"
   }
  ],
  "bp_sprite": [
@@ -3675,7 +3675,7 @@
     "HORSE_RANK2",
     "HORSE_RANK3"
    ],
-   "note": "12h: the actor only uses variants listed in BP_N204 FlipbookOverrideDatas (only HORSE); promoted cavalry asks for HORSE_RANK2/3 -> fell back to on foot. Mirrors Hossabara (P017)."
+   "note": "Tested in game: the actor only uses variants listed in BP_N204 FlipbookOverrideDatas (only HORSE); promoted cavalry asks for HORSE_RANK2/3 -> fell back to on foot. Mirrors Hossabara (P017)."
   }
  ]
 }

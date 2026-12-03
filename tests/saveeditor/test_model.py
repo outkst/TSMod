@@ -1,6 +1,6 @@
 """Unit tests for saveeditor.model: the reader primitives, the part walk, the save object, and undo/redo.
 
-Test IDs: SE-MODEL-<n>. The plan (requirements, classes, and traceability) is in plan_saveeditor.md.
+Test IDs: SE-MODEL-<n>. The plan (requirements, classes, and traceability) is in tests/TEST_PLAN.md.
 """
 import struct
 

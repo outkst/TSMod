@@ -88,7 +88,7 @@
      "HitEffectSocket": "Center"
     }
    },
-   "note": "v2: removed from the kit; rows kept for old test saves (Test 23 rule)"
+   "note": "v2: removed from the kit; rows kept for old test saves (a removed id crashes the load [tested])"
   },
   {
    "id": "BATTLE_ABILITY_DELAY_DAMAGE_EXEC_N105P",

@@ -1,6 +1,6 @@
-"""Remove the WorldMapLevel sublevel from the three cut battle levels that hang on the loading screen (Test 41b).
+"""Remove the WorldMapLevel sublevel from the three cut battle levels that hang on the loading screen.
 
-Test 41b [tested]: the Tourney, river and Roselle drafts load their Lua script but never reach battle setup. They are the
+Tested in game: the Tourney, river and Roselle drafts load their Lua script but never reach battle setup. They are the
 only battle levels that stream /Game/Newera/Map/Common/WorldMapLevel (no shipped battle level does; an old Chapter 1
 test level is the only other one) [read: all 56 battle .umap files]. Cause [inferred]: the world map level.
 

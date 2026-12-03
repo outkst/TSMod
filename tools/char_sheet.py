@@ -6,7 +6,7 @@ Generated per recruit: classes, learn table, weapons and rank-up materials, tree
 and the vanilla-kit check (tools/kit_gaps.py). Names, TP, range and stats are read from the built tables, so the
 sheet shows what the pak actually contains. Hand-written design notes live between
 `<!-- notes:<id> -->` and `<!-- /notes -->` and are kept when the sheet is regenerated.
-Rerun after every build (docs/WORKING_METHOD.md, end of pass).
+Run it again after each build.
 """
 import json, os, re, sys, datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

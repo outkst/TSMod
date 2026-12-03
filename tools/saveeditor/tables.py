@@ -24,7 +24,7 @@ TEXT = ['GOP_Text_Ability', 'GOP_Text_Common', 'GOP_Text_Job', 'GOP_Text_Weapon'
         'GOP_Text_Accessary', 'GOP_Text_StoryChart', 'GOP_Text_Note', 'GOP_Text_Quest']
 # Character and place names in every language the game ships, to show a save made in any language in English.
 OTHER_LANGS = ['jp', 'de', 'fr', 'it', 'es', 'cn', 'tw', 'ko']
-CACHE_VERSION = 4                 # 4: + AttackParam / CorrectParam tables (review finding F), stamped only on success
+CACHE_VERSION = 4                 # 4: + AttackParam / CorrectParam tables, stamped only on success
 
 
 def find_repak():

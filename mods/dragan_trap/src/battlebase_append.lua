@@ -1,7 +1,7 @@
 -- [TSMod] Dragan bomb trap: Blasting Charge, Ash Scholar level 14. The user approved it on 2026-11-19 (mod.json).
 -- Blasting Charge (BATTLE_ABILITY_BLASTING_CHARGE_N105P) = Steel Trap with its own trap actor (BP_ENV_co_TrapBomb_N105P:
 -- the Explosives' model, bomb blast effect + sound, bear-trap meshes hidden). The vanilla trigger still hits the stepper
--- and ends their turn; this hook adds the blast. Facts used (docs/MECHANICS.md "Battle-hook natives"):
+-- and ends their turn; this hook adds the blast. Facts used:
 --   activationTrap(stepperName) runs trap triggers; ApplyDamage(unit, amount) deals flat damage to a battle unit;
 --   StartFire(x, y) lights burnable tiles; GetUnitStatus(u) has Hp/PercentHp; GetUnitNameList(ETeamIdTEAM_B) = enemies.
 -- Placements are remembered per battle (the Lua state resets on level load). Each event and each error of a hook
@@ -72,7 +72,7 @@ function activationTrap(damageUnitName)
 end
 
 -- [TSMod] Dragan v2: Sticky Charge lights the ground (approved 2026-11-19).
--- The time-bomb blast is status-executed and applies no terrain effects [tested, Tests 19-20], so Lua does it:
+-- The time-bomb blast is status-executed and applies no terrain effects [tested in game], so Lua does it:
 --   1. After Dragan throws Sticky Charge (BATTLE_ABILITY_BOOBY_TRAP_N105P), remember every unit that now carries
 --      the DELAY_DAMAGE status (EStatusEffect 34) [read: exe enum], with its tile and HP.
 --   2. At several points in the turn flow (after an action, after auto-attacks, after damage, at turn start and turn
