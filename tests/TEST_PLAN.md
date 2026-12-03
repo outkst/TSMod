@@ -14,18 +14,18 @@ This plan gives the unit tests of the save editor (`tools/saveeditor`) and the s
 To run all tests, do these steps:
 
 1. Install Python 3.11 or a subsequent version, and `pytest`.
-2. Optional: copy your saves into `tests/saves/`. The file `tests/saves/README.md` tells where the game keeps the saves. To use a different folder, set `TSMOD_TEST_SAVES`.
+2. Optional: copy your saves into `tests/saves/`. The tests also read the 2 saves in `tests/fixtures/saves/`. The file `tests/saves/README.md` tells where the game keeps the saves. To use a different folder, set `TSMOD_TEST_SAVES`.
 3. In the root folder of the repository, type `python -m pytest`.
 
 The tests use these markers:
 
 | Marker | The test must have | If it is not available |
 |---|---|---|
-| `saves` | Saves in `TSMOD_TEST_SAVES`, or in `tests/saves/` if that variable has no value. | The test does not run. |
+| `saves` | Saves in `TSMOD_TEST_SAVES`. If that variable has no value, saves in `tests/saves/` and `tests/fixtures/saves/`. | The test does not run. |
 | `gamedata` | The game pak, from `TSMOD_EDITOR_PAKS` or the installed game. | The test does not run. |
 | `lua` | Lua 5.1 in `tools/lua51/` or in `TSMOD_LUA51`. The values `none`, `off`, and an empty value stop the Lua tests. | The test does not run. If `TSMOD_LUA51` gives a path with no file, each Lua test gives a test error. |
 
-Before a change, the tests write a copy of each save to a temporary folder. The tests do not write to the save folder. No save file goes into git.
+Before a change, the tests write a copy of each save to a temporary folder. The tests do not write to the save folder. Only the 2 saves in `tests/fixtures/saves/` are in git.
 
 ## Defects
 
@@ -141,7 +141,7 @@ These test doubles replace the external systems:
 
 ### Test data and independence
 
-- The game saves come from the folder in `TSMOD_TEST_SAVES`, or from `tests/saves/` if that variable has no value. A session fixture reads each file 1 time. It gets the version from the decrypted header, not from the file name. Each test writes a copy to its `tmp_path`. No test writes to the folder of the user.
+- The game saves come from the folder in `TSMOD_TEST_SAVES`. If that variable has no value, they come from `tests/saves/` and from the 2 saves in `tests/fixtures/saves/`. A session fixture reads each file 1 time. It gets the version from the decrypted header, not from the file name. Each test writes a copy to its `tmp_path`. No test writes to the folder of the user.
 - If the folder in `TSMOD_TEST_SAVES` has save files (not SystemData), but no file gives a version, the catalog fixture gives a failure, not a skip. A skip in this condition can hide a defect in the decrypt.
 - Slot 1 (`SaveData_0`) is not in the catalog. The safety code locks it.
 - The App tests use 1 hidden Tk root for each module. Each test makes a new App on it. The teardown removes the widgets and the pending callbacks. A new `tk.Tk()` for each test sometimes gave errors on Windows.

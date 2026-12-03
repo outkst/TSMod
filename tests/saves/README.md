@@ -1,7 +1,8 @@
 # Saves for the tests
 
 Put copies of your Triangle Strategy saves in this folder. The save editor tests in `tests/saveeditor/` read
-them. If this folder has no saves, these tests do not run, and the other tests run as usual.
+them, together with the 2 saves in `tests/fixtures/saves/`. Thus, all tests run without your saves. Your saves
+give more test data.
 
 Git ignores all files in this folder, but not this README. Thus, your saves do not go into the repository.
 

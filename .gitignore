@@ -22,6 +22,8 @@
 # tests/saves/ holds local copies of saves for the tests. Only its README goes into git.
 /tests/saves/*
 !/tests/saves/README.md
+# GitHub Actions (CI)
+!/.github/
 
 # Mod sources (data edits and Lua; the game's own files are never included)
 !/mods/
@@ -101,3 +103,8 @@ tools/saveeditor/backups/
 # so the repository can build the whole release pak.
 !/mods/dragan_trap/src/out/**
 !/mods/cut_battles/maps/out/**
+
+# These lines must stay after the *.sav rule above.
+# 2 saves that the user published for the tests and for CI (user, 2026-12-03): 1 of version 0x34, 1 of version 0x39.
+!/tests/fixtures/saves/TRIANGLE_STRATEGY-SaveData_2.sav
+!/tests/fixtures/saves/TRIANGLE_STRATEGY-SaveData_6.sav
