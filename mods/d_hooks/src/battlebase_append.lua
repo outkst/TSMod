@@ -7,9 +7,16 @@
 -- Strings), are flipped after the action with ChangeUnitFriendlyType(u, true).
 -- Tested in game: true -> team 0 (player), AI type 0: the player controls her, no issues seen. false -> no change
 -- (stays team 1). Only units that really joined team 0 count as ours, so an enemy Hierophant's puppets stay hostile.
+-- A Quietus starts a sequence but never gets to CheckTrapAndSlipAfterAction [read]. So the snapshot keeps the name of its
+-- unit, and the action of a different unit drops it: else that action moves new enemies to the player team.
+-- TSMOD_D_FLIPPED is empty after a resumed battle (the Lua state is new). So her unit id on team 0 also counts: only
+-- Puppet Master summons UNIT_MASTER_CH_N201P (mod.json) [untested in game].
+-- A new unit with the name of a fallen summon is moved too: if the game uses a name again is not known [untested in game].
 local TSMOD_D_PUPPET = "BATTLE_ABILITY_PUPPET_SUMMON_N206P"
+local TSMOD_D_HIEROPHANT = "UNIT_MASTER_CH_N201P"
 TSMOD_D_FLIPPED = {}          -- unit name -> true, for summons now on the player team this battle
 local tsmod_d_before = nil
+local tsmod_d_before_unit = nil  -- the unit whose action the snapshot belongs to
 
 local function tsmod_d_log(...)
   if TSLOG ~= nil then TSLOG(...) end
@@ -36,21 +43,28 @@ end
 
 local function tsmod_d_should_watch(activeUnit, gid)
   if gid == TSMOD_D_PUPPET then return true end
-  return activeUnit ~= nil and TSMOD_D_FLIPPED[activeUnit] == true
+  if activeUnit == nil then return false end
+  if TSMOD_D_FLIPPED[activeUnit] == true then return true end
+  local ok, ours = pcall(function()
+    return GetTeamId(activeUnit) == ETeamIdTEAM_A and GetUnitGopId(activeUnit) == TSMOD_D_HIEROPHANT
+  end)
+  return ok and ours
 end
 
 local tsmod_d_orig_begin = BeginPlaySequenceForBattle
 function BeginPlaySequenceForBattle(activeUnit, sequenceIndex, category, gopId)
-  if tsmod_d_should_watch(activeUnit, gopId) then tsmod_d_before = tsmod_d_snapshot() end
+  if tsmod_d_should_watch(activeUnit, gopId) then
+    tsmod_d_before, tsmod_d_before_unit = tsmod_d_snapshot(), activeUnit
+  end
   return tsmod_d_orig_begin(activeUnit, sequenceIndex, category, gopId)
 end
 
 local function tsmod_d_flip_new(activeUnit)
   local before = tsmod_d_before
   tsmod_d_before = nil
-  if before == nil then return end
+  if before == nil or activeUnit ~= tsmod_d_before_unit then return end
   for u, _ in pairs(tsmod_d_snapshot()) do
-    if before[u] == nil and TSMOD_D_FLIPPED[u] == nil then
+    if before[u] == nil and (TSMOD_D_FLIPPED[u] == nil or GetTeamId(u) ~= ETeamIdTEAM_A) then
       local t0 = GetTeamId(u)
       ChangeUnitFriendlyType(u, true)
       local t1 = GetTeamId(u)

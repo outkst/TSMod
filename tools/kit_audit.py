@@ -47,6 +47,7 @@ def report(table, cand, role, rows):
 
 
 def main(out):
+    if not os.path.isdir(os.path.join(out, 'stage')): sys.exit(f'no stage folder in {out}: nothing was checked')
     n_must = 0
     for t in ('GOP_Battle_UnitParam', 'GOP_Battle_Job', 'GOP_Battle_Weapon', 'GOP_Battle_WeaponAbilityTree',
               'GOP_Battle_AttackParam', 'GOP_Battle_Ability'):

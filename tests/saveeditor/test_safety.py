@@ -492,9 +492,8 @@ def test_backup_copy_mismatch_raises(folders, monkeypatch):
     """SE-SAFE-29: if a copy in the backup has bytes that are different from its source, `backup` gives `IOError`.
 
     Preconditions: `shutil.copy2` is a stub that writes different bytes. Input: `backup(folder, 'reason')`.
-    Result: `IOError` with `does not match`. The save folder does not change. A backup folder with the bad copy and
-    no `manifest.json` stays on the disk (as the code does at this time). `list_backups` does not show it, and
-    `prune` does not delete it.
+    Result: `IOError` with `does not match`. The save folder does not change. The folder with the bad copy does not
+    stay on the disk (DEFECT-SE-16).
     """
     saves, sf = folders
 
@@ -505,9 +504,7 @@ def test_backup_copy_mismatch_raises(folders, monkeypatch):
     with pytest.raises(IOError, match='does not match'):
         sf.backup(str(saves), 'reason')
     assert (saves / SLOT2).read_bytes() == b'slot 3 old'
-    assert sf.list_backups() == []
-    [left] = os.listdir(sf.backup_dir)
-    assert not os.path.exists(os.path.join(sf.backup_dir, left, 'manifest.json'))
+    assert os.listdir(sf.backup_dir) == []
 
 
 # ------------------------------------------------------------------------------------------------ restore failures
@@ -603,3 +600,228 @@ def test_pin_already_pinned_backup_changes_nothing(folders):
     bk = sf.backup(str(saves), 'test', pin=True)
     assert sf.pin(bk) == bk
     assert os.path.isdir(bk)
+
+
+# ------------------------------------------------------------------------------------------------ slot changed since it was opened
+class _OpenedSave(_FakeSave):
+    """A fake save that also has the bytes of the file from which it was opened (`data`)."""
+
+    def __init__(self, blob, data):
+        super().__init__(blob)
+        self.data = data
+
+
+@pytest.mark.parametrize('content, change', [(b'opened', ''), (b'newer progress', 'changed'), (None, 'missing')])
+def test_slot_change_compares_the_file_with_the_opened_bytes(folders, content, change):
+    """SE-SAFE-35: `slot_change` tells if the slot is not the file that was opened (regression, DEFECT-SE-7).
+
+    Preconditions: a save that was opened from the bytes `opened`. Input: the same file, different bytes, no file.
+    Result: `''`, `changed`, `missing`.
+    """
+    saves, sf = folders
+    (saves / SLOT2).unlink()
+    if content is not None:
+        (saves / SLOT2).write_bytes(content)
+    assert sf.slot_change(_OpenedSave(b'x', b'opened'), str(saves / SLOT2)) == change
+
+
+def test_overwrite_question_shows_both_saves():
+    """SE-SAFE-36: the question before a write over a changed slot shows the save in the slot and the opened save.
+
+    Preconditions: none. Input: `changed` and `missing`, with 1 line for each save.
+    Result: the `changed` text has the 2 lines and tells about the backup. The `missing` text has the opened line.
+    """
+    q = safety.Safety.overwrite_question('changed', 'Slot 3', 'NOW LINE', 'OPENED LINE')
+    assert 'CHANGED' in q and 'NOW LINE' in q and 'OPENED LINE' in q and 'pinned backup' in q
+    q = safety.Safety.overwrite_question('missing', 'Slot 3', '', 'OPENED LINE')
+    assert 'no longer in the save folder' in q and 'OPENED LINE' in q
+
+
+@pytest.mark.parametrize('expected', [b'slot 3 at the question', None])
+def test_write_file_changed_after_the_question_raises(folders, game_closed, monkeypatch, expected):
+    """SE-SAFE-37: if the slot changes between the question and the replace, `write` replaces nothing.
+
+    Preconditions: the game is closed, `model.Save` is a stub. The slot has different bytes than at the question, or
+    there was no file at the question. The unlock is on.
+    Input: `write(fake save, SaveData_2, expect=<the hash at the question>)`.
+    Result: `RuntimeError` with `changed during the write`, the bytes of the slot stay, there is no temporary file,
+    and the unlock is off.
+    """
+    saves, sf = folders
+    monkeypatch.setattr(model, 'Save', lambda path: None)
+    sf.slot1_unlocked = True
+    with pytest.raises(RuntimeError, match='changed during the write'):
+        sf.write(_FakeSave(b'new'), str(saves / SLOT2), expect=_sha(expected) if expected else '')
+    assert (saves / SLOT2).read_bytes() == b'slot 3 old'
+    assert not (saves / (SLOT2 + '.tsmod_tmp')).exists()
+    assert sf.slot1_unlocked is False
+
+
+def test_write_over_newer_progress_keeps_a_pinned_backup(folders, game_closed, monkeypatch):
+    """SE-SAFE-38: with `pin=True`, the backup before the write is pinned and has the replaced bytes.
+
+    Preconditions: the game is closed, `model.Save` is a stub. Input: `write` with the correct hash and `pin=True`.
+    Result: the slot has the new bytes. The backup is pinned and has the previous bytes.
+    """
+    saves, sf = folders
+    monkeypatch.setattr(model, 'Save', lambda path: None)
+    sf.write(_FakeSave(b'new'), str(saves / SLOT2), expect=_sha(b'slot 3 old'), pin=True)
+    assert (saves / SLOT2).read_bytes() == b'new'
+    [bk] = sf.list_backups()
+    assert bk['pinned'] is True
+    assert open(os.path.join(bk['path'], SLOT2), 'rb').read() == b'slot 3 old'
+
+
+# ------------------------------------------------------------------------------------------------ files that are not slots
+def test_write_refusal_only_for_files_that_are_not_slots(folders):
+    """SE-SAFE-39: `write_refusal` is `''` for a slot, and a text for a different file or a backup (DEFECT-SE-8).
+
+    Preconditions: 1 backup. Input: `SaveData_2` in the save folder, `friend.sav`, and `SaveData_2` in the backup.
+    Result: `''`, a text with `not one of the game's save slots`, and a text with `backup folder`.
+    """
+    saves, sf = folders
+    bk = sf.backup(str(saves), 'test')
+    assert sf.write_refusal(str(saves / SLOT2)) == ''
+    assert "not one of the game's save slots" in sf.write_refusal(str(saves / 'friend.sav'))
+    assert 'backup folder' in sf.write_refusal(os.path.join(bk, SLOT2))
+
+
+@pytest.mark.parametrize('call', ['write', 'restore'])
+def test_write_and_restore_never_change_a_backup(folders, game_closed, call):
+    """SE-SAFE-40: `write` and `restore` into a backup give `PermissionError` (regression, DEFECT-SE-8).
+
+    Preconditions: the game is closed, 2 backups with different bytes. Input: `write` and `restore` into a backup.
+    Result: `PermissionError`, the same bytes in that backup, and no more backups.
+    """
+    saves, sf = folders
+    a = _one_backup(saves, sf)
+    b = sf.backup(str(saves), 'b')
+    with pytest.raises(PermissionError):
+        if call == 'write':
+            sf.write(_FakeSave(b'x'), os.path.join(b, SLOT2))
+        else:
+            sf.restore(a, SLOT2, b)
+    assert open(os.path.join(b, SLOT2), 'rb').read() == b'slot 3 old'
+    assert len(_backups(sf)) == 2
+
+
+def test_backup_of_other_folder_takes_only_saves(tmp_path, monkeypatch):
+    """SE-SAFE-41: from a folder that is not a `SaveGames` folder, `backup` copies only the `.sav` files (DEFECT-SE-8).
+
+    Preconditions: `find_save_dirs` gives no folder. A `Downloads` folder with a save, a `.SAV`, and a movie.
+    Input: `backup(Downloads)`. Result: only the 2 saves are in the backup and in its manifest.
+    """
+    monkeypatch.setattr(safety, 'find_save_dirs', lambda: [])
+    d = tmp_path / 'Downloads'
+    d.mkdir()
+    for name in ('friend.sav', 'B.SAV', 'movie.mkv'):
+        (d / name).write_bytes(name.encode())
+    sf = safety.Safety(str(tmp_path / 'data'))
+    dest = sf.backup(str(d), 'test')
+    assert sorted(os.listdir(dest)) == ['B.SAV', 'friend.sav', 'manifest.json']
+    assert sorted(json.load(open(os.path.join(dest, 'manifest.json')))['files']) == ['B.SAV', 'friend.sav']
+
+
+# ------------------------------------------------------------------------------------------------ damaged manifest
+@pytest.mark.parametrize('content', [b'', b'{"reason": "x", "fi', b'\0' * 64, b'null', b'\xff\xfe'],
+                         ids=['empty', 'cut', 'NUL bytes', 'not an object', 'not text'])
+def test_damaged_manifest_does_not_stop_the_editor(folders, monkeypatch, content):
+    """SE-SAFE-42: a damaged `manifest.json` does not stop `list_backups`, `backup`, or `prune` (DEFECT-SE-9).
+
+    Preconditions: `KEEP_BACKUPS = 1`, 1 backup with a manifest that is empty, cut, full of NUL bytes, not an object,
+    or not text. Input: `list_backups`, then 2 more backups.
+    Result: the list shows it as damaged. After the 2 backups, the damaged backup and the newest backup stay.
+    """
+    saves, sf = folders
+    monkeypatch.setattr(safety, 'KEEP_BACKUPS', 1)
+    bad = _fake_backup(sf, '20260101-000000')
+    with open(os.path.join(bad, 'manifest.json'), 'wb') as f:
+        f.write(content)
+    [b] = sf.list_backups()
+    assert b['path'] == bad and b['damaged'] and 'damaged' in b['reason']
+    sf.backup(str(saves), 'a')
+    new = sf.backup(str(saves), 'b')
+    assert sorted(_backups(sf)) == sorted([bad, new])
+
+
+def test_backup_stopped_during_the_manifest_leaves_no_folder(folders, monkeypatch):
+    """SE-SAFE-43: if the write of the manifest stops, there is no backup with a manifest that is cut (DEFECT-SE-9).
+
+    Preconditions: `json.dump` is a stub that writes a part of the text, then gives `OSError` (the disk is full).
+    Input: `backup`. Result: `OSError`, no new folder in the backup folder, and `list_backups` gives [].
+    """
+    saves, sf = folders
+
+    def full(obj, f, **k):
+        f.write('{"rea')
+        raise OSError('test: the disk is full')
+    monkeypatch.setattr(safety.json, 'dump', full)
+    with pytest.raises(OSError, match='disk is full'):
+        sf.backup(str(saves), 'x')
+    assert os.listdir(sf.backup_dir) == []
+    assert sf.list_backups() == []
+
+
+def test_backup_stopped_during_the_copies_leaves_no_folder(folders, monkeypatch):
+    """SE-SAFE-45: if a copy stops, `backup` removes its new folder. The other backups stay (regression, DEFECT-SE-16).
+
+    Preconditions: 1 good backup. The copy of `SaveData_2` is a stub that gives `OSError` (the disk is full).
+    Input: `backup`, 3 times. Result: `OSError` each time. Only the good backup is in the backup folder.
+    """
+    saves, sf = folders
+    good = sf.backup(str(saves), 'good')
+    copy2 = safety.shutil.copy2
+
+    def full(src, dst):
+        if src.endswith('SaveData_2.sav'):
+            raise OSError('test: the disk is full')
+        return copy2(src, dst)
+    monkeypatch.setattr(safety.shutil, 'copy2', full)
+    for _ in range(3):
+        with pytest.raises(OSError, match='disk is full'):
+            sf.backup(str(saves), 'x')
+    assert os.listdir(sf.backup_dir) == [os.path.basename(good)]
+    assert [b['reason'] for b in sf.list_backups()] == ['good']
+
+
+# ------------------------------------------------------------------------------------------------ `tasklist` result
+@pytest.mark.parametrize('code, out, running', [
+    (0, '"explorer.exe","1"\n', False),
+    (0, '"TRIANGLE_STRATEGY.exe","42"\n', True),
+    (1, '', True),
+    (1, '"explorer.exe","1"\n', True),
+    (0, '', True),
+    (0, None, True),
+    (0, 'INFO: No tasks are running\n', True),
+])
+def test_tasklist_running_needs_a_correct_list(code, out, running):
+    """SE-SAFE-44: `tasklist_running` gives `False` only for a correct list without the game (DEFECT-SE-10).
+
+    Preconditions: none (the test runs on all systems). Input: an exit code and an output of `tasklist`.
+    Result: `True` for the game, an error code, an empty output, no output, and an output without process rows.
+    """
+    assert safety.tasklist_running(code, out) is running
+
+
+# ------------------------------------------------------------------------------------------------ the open slot
+@pytest.mark.parametrize('spelling', ['same', 'dot', 'link', 'other file'])
+def test_other_slots_does_not_give_the_open_slot(tmp_path, spelling):
+    """SE-SAFE-46: `other_slots` gives all slots but the open one, for each spelling of its path (DEFECT-SE-17).
+
+    Preconditions: a save folder with `SaveData_2`. Input: the path of that file: the same text, with `./`, and through
+    a link to the folder. Then the path of a file in a different folder.
+    Result: all slot files without `SaveData_2`. For the file in the different folder, all slot files.
+    """
+    name = 'TRIANGLE_STRATEGY-SaveData_2.sav'
+    saves = tmp_path / 'SaveGames'
+    saves.mkdir()
+    (saves / name).write_bytes(b'x')
+    path = {'same': saves / name, 'dot': f'{tmp_path}{os.sep}.{os.sep}SaveGames{os.sep}{name}',
+            'link': tmp_path / 'link' / name, 'other file': tmp_path / name}[spelling]
+    if spelling == 'link':
+        try:
+            os.symlink(saves, tmp_path / 'link', target_is_directory=True)
+        except OSError:
+            pytest.skip('no permission to make a link')
+    expected = [fn for fn in model.SLOT_FILES if fn != name or spelling == 'other file']
+    assert safety.other_slots(str(saves), str(path)) == expected

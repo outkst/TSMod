@@ -52,6 +52,7 @@ def stat_status(stat, v=None):
     lim = RECORD_LIMITS.get(stat)
     if lim and v is not None and not lim[0] <= v <= lim[1]:
         return DANGER, f'outside {lim[0]}-{lim[1]}: the unit-record check fails'
+    if v is not None and v < 0: return DANGER, 'negative value'
     return RISKY, 'the game recomputes stats from the growth table on level-up and battle entry'
 
 
@@ -71,6 +72,15 @@ def id_status(T, rid, kind=''):
     if rid in T.all_ids: return SAFE, ''
     if rid in VANILLA_ORPHANS: return RISKY, 'unknown id, but unmodified saves contain it too (harmless)'
     return DANGER, f'unknown {kind or "game"} id: the game can crash while loading this save'
+
+
+def item_map_status(T, rid, tables, present=()):
+    """Rating for putting an item id into one inventory category. tables: the game tables of that category. present: the
+    ids that the category already has in this save."""
+    known = set()
+    for t in tables: known |= set(T.rows.get(t, {}))
+    if not known or rid in known or rid in present: return SAFE, ''
+    return DANGER, 'this id does not belong in this item category: pick it from the list of the category'
 
 
 def unknown_ids(T, blob):

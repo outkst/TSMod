@@ -252,7 +252,7 @@ class App(MoreTabs):
         top = ttk.Frame(f); top.pack(fill='x')
         self.item_map = tk.StringVar(value=ITEM_MAPS[0][0])
         for lab, key in ITEM_MAPS:
-            ttk.Radiobutton(top, text=lab, value=lab, variable=self.item_map, command=self.show_items).pack(side='left', padx=4)
+            ttk.Radiobutton(top, text=lab, value=lab, variable=self.item_map, command=self.switch_items).pack(side='left', padx=4)
         fr, self.item_tv = self._tree(f, ('', 'Item', 'Id', 'Count'), (24, 260, 380, 70), height=20)
         fr.pack(fill='both', expand=True, pady=6)
         self.item_tv.bind('<Double-1>', lambda e: self.edit_item())
@@ -367,11 +367,12 @@ class App(MoreTabs):
 
     SLOT_PLACEHOLDER = 'Select a save file…'
 
-    def describe_file(self, p, label):
+    def describe_file(self, p, label, save=None):
         """One line for a save file, as the slot list shows it: leader, level, play time, date saved, story point
-        (chapter), and [locked] / [TSMod] marks. Used by the slot list and the restore list."""
+        (chapter), and [locked] / [TSMod] marks. Used by the slot list, the restore list, and the question before a write
+        over a changed slot (save: a save that is already parsed)."""
         try:
-            s = model.Save(p); pv = s.preview
+            s = save or model.Save(p); pv = s.preview
             leader = self.T.english(pv['leader']) if self.T else pv['leader']
             desc = f"{label}:  {leader}, Lv {pv['level']},  {self.play_time(pv['play_time'])},  saved {pv['saved'][:16]}"
             try:
@@ -617,6 +618,7 @@ class App(MoreTabs):
         if not uid: return
         txt = self.learn_var.get().strip()
         ab = txt[txt.rfind('[') + 1:-1] if txt.endswith(']') else txt
+        if not ab: return
         info = self.save.unit_info(uid)
         st, m = checks.ability_status(self.T, uid, ab, info) if self.T else (RISKY, 'tables not loaded')
         if len(info['learned']) >= checks.SHOWN_LEARNED and st == SAFE:
@@ -652,6 +654,10 @@ class App(MoreTabs):
         lab = self.item_map.get()
         return dict(ITEM_MAPS)[lab]
 
+    def switch_items(self):
+        """A different category: clear the box, because its item belongs to the previous category."""
+        self.add_item_var.set(''); self.show_items()
+
     def show_items(self):
         self.item_tv.delete(*self.item_tv.get_children()); self.tip_items.clear()
         if not self.save: return
@@ -685,8 +691,10 @@ class App(MoreTabs):
         if not k: return
         v = self.num(self.add_count.get()); st, m = checks.count_status(v)
         if self.T:
-            s2, m2 = checks.id_status(self.T, k)
-            if checks.ORDER[s2] < checks.ORDER[st]: st, m = s2, m2
+            key = self.current_map()
+            have = [x for x, _, _ in self.save.map_by_label(key)['entries']] if self.save else []
+            for s2, m2 in (checks.id_status(self.T, k), checks.item_map_status(self.T, k, ITEM_TABLES[key], have)):
+                if checks.ORDER[s2] < checks.ORDER[st]: st, m = s2, m2
         self.edit(st, m, lambda: self.save.set_map_value(self.current_map(), k, v, st))
 
     def remove_item(self):
@@ -945,7 +953,7 @@ class App(MoreTabs):
         if not self.T:
             return checks.worst(hist + [RISKY]), '\n\nThe game tables are still loading: the save was NOT re-checked.'
         try:
-            base = checks.report(model.Save(self.path), self.T) if self.path and os.path.exists(self.path) else []
+            base = checks.report(model.Save(self.path, self.save.data), self.T)      # the bytes as they were opened
         except (Exception, SystemExit):
             base = []
         try:
@@ -960,7 +968,20 @@ class App(MoreTabs):
     def write_slot(self):
         if not self.save or not self.path: return
         if not self.save.dirty: messagebox.showinfo(APP, 'No changes to write.'); return
+        refusal = self.safety.write_refusal(self.path)
+        if refusal: messagebox.showinfo(APP, refusal); return
         if safety.game_running(): messagebox.showerror(APP, 'The game is running. Close it first.'); return
+        try:
+            expect = self.safety.file_hash(self.path)
+            change = self.safety.slot_change(self.save, self.path)
+        except OSError as e:
+            messagebox.showerror(APP, f'Nothing was written: the slot cannot be read:\n{e}'); return
+        if change:
+            slot = self.slot_name()
+            q = self.safety.overwrite_question(
+                change, slot, self.describe_file(self.path, slot) if change == 'changed' else '',
+                self.describe_file(self.path, slot, model.Save(self.path, self.save.data)))
+            if not messagebox.askyesno(APP, q, icon='warning', default='no'): return
         if self.safety.is_locked(self.path) and not self.unlock_slot1(self.path): return
         worst, check = self.fresh_check()
         lines = '\n'.join(f'  {LABELS[s]}: {d}' for d, s in self.save.history[-25:])
@@ -969,7 +990,7 @@ class App(MoreTabs):
                                    icon=('warning' if worst != SAFE else 'question')):
             self.safety.slot1_unlocked = False; return
         try:
-            bdir = self.safety.write(self.save, self.path)
+            bdir = self.safety.write(self.save, self.path, expect=expect, pin=(change == 'changed'))
         except Exception as e:
             messagebox.showerror(APP, f'Nothing was written:\n{e}'); return
         messagebox.showinfo(APP, f'Written and checked.\nThe previous files are in the Backups tab ({os.path.basename(bdir)}).')
@@ -979,7 +1000,8 @@ class App(MoreTabs):
         """Write the open save (with any edits) into another slot of the save folder: same checks as Write."""
         if not self.save: return
         d = self.dir_var.get()
-        targets = [(fn, lab) for fn, lab in model.SLOT_FILES.items() if lab.startswith('Slot') and os.path.join(d, fn) != self.path]
+        targets = [(fn, model.SLOT_FILES[fn]) for fn in safety.other_slots(d, self.path)
+                   if model.SLOT_FILES[fn].startswith('Slot')]
         labels = [f'{lab}' + ('  (exists: will be replaced)' if os.path.exists(os.path.join(d, fn)) else '  (empty)') +
                   ('  [locked]' if self.safety.is_locked(os.path.join(d, fn)) else '') for fn, lab in targets]
         pick = PickDialog(self.root, 'Copy this save into which slot?', labels).result
@@ -1004,6 +1026,9 @@ class App(MoreTabs):
         p = filedialog.asksaveasfilename(defaultextension='.sav', filetypes=[('Save', '*.sav')],
                                          initialfile='edited_copy.sav')
         if not p: return
+        if self.safety.in_backups(p):          # the dialog can start there; prune deletes old backup folders
+            messagebox.showerror(APP, 'That is the editor\'s backup folder. Old backups are deleted, and a copy in one '
+                                      'of them is deleted with it. Pick a different folder.'); return
         if (os.path.abspath(os.path.dirname(p)) == os.path.abspath(self.dir_var.get())
                 or self.safety.is_game_save_location(p)):
             messagebox.showerror(APP, 'That is a game save folder or a game save file name. Use "Write to slot" or '

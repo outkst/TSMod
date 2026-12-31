@@ -100,7 +100,7 @@ python tools/tssave.py decrypt  <file.sav> <out.bin>   # plaintext (SHA-1 verifi
 python tools/tssave.py encrypt  <template.sav> <plain.bin> <out.sav>
 ```
 
-`encrypt` writes a **new** file; it never touches the game's save folder. 
+`encrypt` and `decrypt` write a **new** file and stop if the output is one of their inputs. `encrypt` also stops, and writes nothing, if `plain.bin` is cut or is not the plaintext of a save of the template's kind (review, 2026-12-31).
 
 ## What this enables next
 

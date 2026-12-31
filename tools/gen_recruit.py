@@ -3,7 +3,8 @@
   python tools/gen_recruit.py <mod_dir>      (reads <mod_dir>/spec.json, writes <mod_dir>/mod.json)
 
 New ids use the pattern <..._CH_><id>P_<n> (e.g. BATTLE_JOB_CH_N106P_1). Everything references vanilla rows
-as templates, and every referenced id is checked to exist (in vanilla or in this spec) before writing.
+as templates. Templates, copy sources, learned moves, tree nodes and the targets of tree abilities are checked to exist
+(in vanilla or in this spec) before writing. Values in "set", "param_set" and "extra_edits" are not checked.
 Lua parts (join hooks) are merged from an optional "lua_append" in the existing mod.json / spec.
 """
 import json, os, statistics, sys
@@ -141,6 +142,13 @@ def main(mod_dir):
     ws_own = ws_src in own                     # weapon skill may itself be an own (reskinned) ability
     ws_id = (ws_src if ws_own else (spec['weapon'].get('weapon_skill_id') or f'{ws_src}P')) if ws_src else None
     if ws_id: new_ab.add(ws_id)
+    # targets of the tree abilities: a move, or an effect row (the new rows of extra_edits count)
+    new_rows = {e['add_row'] for e in spec.get('extra_edits', []) if 'add_row' in e}
+    for t in spec['tree_abilities']:
+        for target in t['targets']:
+            fx = next((f for p, f in (('BATTLE_BUFFEFFECTATK_', 'GOP_Battle_BuffEffectAtk'),
+                                      ('BATTLE_STATUSEFFECTATK_', 'GOP_Battle_StatusEffectAtk')) if target.startswith(p)), None)
+            need(load(fx) if fx else ab, target, new_ab | new_rows)
 
     # ---- trees
     tree_ids = [f'BATTLE_WEAPONABILITYTREE_{P}_RANK{i}' for i in (1, 2, 3)]

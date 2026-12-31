@@ -498,8 +498,7 @@ def _sysvar_table(n):
     """Synthetic s1 bytes: 16 zero bytes, a script-variable table with the count n (n - 1 int entries), and
     then the position of the flag table. Returns (bytes, position of the count, position of the flag table).
 
-    Each value is 0. A value from 10 to 500 can look like the count of a shorter table, and then the scan
-    finds that table first.
+    Each value is 0. SE-MODEL-55 tests a value that looks like the count of a shorter table.
     """
     body = b''.join(model.fstring(f'VAR_{i:04d}') + i32(0) + i32(0) for i in range(1, n))
     s1 = bytes(16) + i32(n) + body
@@ -826,3 +825,105 @@ def test_tssave_parse_reads_header_after_magic():
     """
     hdr, props = model.tssave.parse(_gvas_header())
     assert (hdr['save_ver'], hdr['pkg_ver'], hdr['class'], props) == (3, 522, '/Script/Test', [])
+
+
+# ------------------------------------------------------------------------------------------------ parse defects (review)
+@pytest.mark.parametrize('i', [1, 15, 30])
+def test_find_sysvars_value_that_looks_like_a_count(i):
+    """SE-MODEL-55: a value that looks like the count of a shorter table does not hide the variables before it
+    (regression, DEFECT-SE-5).
+
+    Preconditions: a synthetic table with the count 41 (40 int entries). The value of entry `i` is the number of
+    the entries after it + 1. Input: `_find_sysvars`, `i` = 1, 15, 30.
+    Result: `count_at` is the position of the first count, and the table has 40 entries.
+    """
+    s1, at, flag_at = _sysvar_table(41)
+    e = model._find_sysvars(s1, flag_at)['entries'][i - 1]
+    s1 = s1[:e['at']] + i32(40 - i + 1) + s1[e['at'] + 4:]
+    t = model._find_sysvars(s1, flag_at)
+    assert t['count_at'] == at
+    assert len(t['entries']) == 40
+
+
+@pytest.mark.saves
+@pytest.mark.parametrize('version, value', [(0x34, 20), (0x39, 21)])
+def test_story_point_that_looks_like_a_count_real_save(save_of_version, tmp_path, version, value):
+    """SE-MODEL-56: a game save at the story point 20 (0x34) or 21 (0x39) opens with all its script variables
+    (regression, DEFECT-SE-5).
+
+    Preconditions: a copy of a game save of the version. Input: `SCENARIO_ANCHOR` = the value, encode, parse.
+    Result: the same variable names as before, and `SCENARIO_ANCHOR` has the value.
+    """
+    s = model.Save(save_of_version(version))
+    names = [e['name'] for e in s.sysvars['entries']]
+    s.set_sysvar('SCENARIO_ANCHOR', value, 'risky')
+    out = tmp_path / 'out.sav'
+    out.write_bytes(s.encoded())
+    s2 = model.Save(str(out))
+    assert [e['name'] for e in s2.sysvars['entries']] == names
+    assert s2.sysvar('SCENARIO_ANCHOR')['value'] == value
+
+
+@pytest.mark.saves
+def test_save_unit_values_outside_limits_raise_parse_error(any_save, tmp_path):
+    """SE-MODEL-57: a file with a correct checksum and a unit value that is not in the limits gives `ParseError`, not
+    `SystemExit` (regression, DEFECT-SE-6).
+
+    Preconditions: a copy of a game save. Input: the HP of the first unit = 10000 (written directly), encode, parse.
+    Result: `ParseError` with `records found`.
+    """
+    s = model.Save(any_save)
+    start, _ = s.unit_record(s.unit_ids()[0])
+    struct.pack_into('<i', s.s1, start + 84 + 5 * 4, 10000)
+    out = tmp_path / 'hp.sav'
+    out.write_bytes(s.encoded())
+    with pytest.raises(model.ParseError, match='records found'):
+        model.Save(str(out))
+
+
+@pytest.mark.parametrize('ability', ['', 'BATTLE_ABILITY_', 'ITEM_X', 'BATTLE_ABILITY_A B', 'BATTLE_ABILITY_' + 'A' * 64],
+                         ids=['no text', 'no name', 'other prefix', 'space', 'too long'])
+def test_add_learned_bad_id_raises_and_keeps_the_list(ability):
+    """SE-MODEL-58: `add_learned` does not accept an id that the learned list cannot give back (regression,
+    DEFECT-SE-11).
+
+    Preconditions: a synthetic unit record with 1 learned move. Input: no text, no name after the prefix, a different
+    prefix, a space, and 1 character more than the limit.
+    Result: `ValueError` with `is not a move id`, and the same bytes.
+    """
+    s = _unit_save(['BATTLE_ABILITY_TEST_A'])
+    before = bytes(s.s1)
+    with pytest.raises(ValueError, match='is not a move id'):
+        s.add_learned('U', ability, 0, 'risky')
+    assert bytes(s.s1) == before
+
+
+def test_add_learned_longest_id_can_be_read_back():
+    """SE-MODEL-59: `add_learned` accepts the longest id that the learned list can give back (boundary, correct side).
+
+    Preconditions: a synthetic unit record with 1 learned move. Input: the prefix and 63 characters.
+    Result: the list has 2 moves.
+    """
+    s = _unit_save(['BATTLE_ABILITY_TEST_A'])
+    s.add_learned('U', 'BATTLE_ABILITY_' + 'A' * 63, 0, 'risky')
+    assert _learned_names(s) == ['BATTLE_ABILITY_TEST_A', 'BATTLE_ABILITY_' + 'A' * 63]
+
+
+@pytest.mark.saves
+@pytest.mark.parametrize('version', [0x34, 0x39])
+@pytest.mark.parametrize('value', [-1, -2, -10, -32])
+def test_negative_stat_of_the_last_unit_keeps_the_end_of_the_array(save_of_version, version, value):
+    """SE-MODEL-60: a negative stat of the last unit does not move the end of the unit array (regression, DEFECT-SE-19).
+
+    Preconditions: a copy of a game save of the version. Input: each int stat without a limit = the value, 1 at a time.
+    Result: the same gold, the same position of the gold, and `unit_info` gives the value.
+    """
+    s = model.Save(save_of_version(version))
+    uid = s.unit_ids()[-1]
+    gold, at = s.gold, s.gold_at
+    for stat in ('jump_up', 'jump_down', 'tp', 'str', 'int', 'dex', 'agi', 'luk', 'def', 'mdf'):
+        old = s.unit_info(uid)['stats'][stat]
+        s.set_unit_stat(uid, stat, value, 'danger')
+        assert (s.gold, s.gold_at) == (gold, at), stat
+        assert s.unit_info(uid)['stats'][stat] == value
+        s.set_unit_stat(uid, stat, old, 'risky')

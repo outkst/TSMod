@@ -71,15 +71,17 @@ def test_count_status_boundaries(count, status):
 @pytest.mark.parametrize('stat, value, status', [
     ('hp', 0, DANGER), ('hp', 1, RISKY), ('hp', 9999, RISKY), ('hp', 10000, DANGER),
     ('move_x100', 99, DANGER), ('move_x100', 100, RISKY), ('move_x100', 1500, RISKY), ('move_x100', 1501, DANGER),
-    ('attack', 10 ** 6, RISKY),      # no record limit for this stat
+    ('str', 10 ** 6, RISKY),         # no record limit for this stat
+    ('str', 0, RISKY), ('str', -1, DANGER), ('speed_f', -0.5, DANGER),
     ('hp', None, RISKY),             # no value given
     ('level', 500, SAFE),            # level has a different check (`level_status`)
 ])
 def test_stat_status_record_limits(stat, value, status):
-    """SE-CHECK-5: `stat_status`: Dangerous out of the record limits of hp and move, Risky in them. Level is Safe.
+    """SE-CHECK-5: `stat_status`: Dangerous out of the record limits of hp and move and below 0, else Risky. Level is
+    Safe (regression, DEFECT-SE-19).
 
     Preconditions: `RECORD_LIMITS` hp 1-9999, `move_x100` 100-1500. Input: the 2 sides of each limit, a stat
-    without a limit, no value, and level. Result: the status in the table.
+    without a limit (above 0, 0, and below 0), no value, and level. Result: the status in the table.
     """
     assert checks.stat_status(stat, value)[0] == status
 
@@ -308,3 +310,25 @@ def test_report_scenario_anchor_range(where, dangerous):
         assert [(f.status, f.message) for f in story_f] == [(DANGER, f'{anchor} is not a story point')]
     else:
         assert story_f == []
+
+
+# ------------------------------------------------------------------------------------------------ item categories
+class FakeRows:
+    """A fake of the game tables: only the rows of each table."""
+    rows = {'GOP_Item_ClassMedal': {'ITEM_MEDAL_A': {}}, 'GOP_Item_UpgradeMaterial': {'ITEM_MATERIAL_A': {}}}
+
+
+@pytest.mark.parametrize('rid, tables, present, status', [
+    ('ITEM_MEDAL_A', ['GOP_Item_ClassMedal'], (), SAFE),
+    ('ITEM_MATERIAL_A', ['GOP_Item_ClassMedal'], (), DANGER),
+    ('ITEM_MATERIAL_A', ['GOP_Item_ClassMedal'], ('ITEM_MATERIAL_A',), SAFE),
+    ('ITEM_MATERIAL_A', ['NOT_LOADED'], (), SAFE),
+])
+def test_item_map_status_by_category(rid, tables, present, status):
+    """SE-CHECK-19: `item_map_status` gives Dangerous for an item of another category (regression, DEFECT-SE-12).
+
+    Preconditions: a fake with 1 medal and 1 material. Input: the medal in the medals. The material in the medals:
+    new, and already there. A category whose table did not load.
+    Result: Safe, Dangerous, Safe, Safe.
+    """
+    assert checks.item_map_status(FakeRows(), rid, tables, present)[0] == status

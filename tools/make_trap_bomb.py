@@ -23,6 +23,7 @@ UAG = os.path.join(ROOT, 'tools', 'uassetgui', 'UAssetGUI.exe')
 
 
 def main():
+    if not os.path.isfile(UAG): sys.exit(f'{UAG} is not there. Nothing was changed.')   # before the old asset is removed
     txt = open(SRC, encoding='utf-8').read()
     txt = txt.replace('BP_ENV_co_TrapDamage', NEW)
     # 001 is the placement effect (AddComponent-0 in the spawn branch), 002 the activation effect (with the snap sound).
@@ -143,8 +144,16 @@ def main():
     asset = os.path.join(OUTDIR, 'out', 'Environment', 'Common', 'BluePrint', NEW + '.uasset')
     os.makedirs(os.path.dirname(asset), exist_ok=True)
     env = dict(os.environ, DOTNET_ROLL_FORWARD='Major')
-    r = subprocess.run([UAG, 'fromjson', out, asset], env=env, capture_output=True, text=True, timeout=300)
+    files = (asset, asset[:-7] + '.uexp')
+    for f in files:                        # an old asset must not hide an error of UAssetGUI
+        if os.path.exists(f): os.remove(f)
+    try:
+        r = subprocess.run([UAG, 'fromjson', out, asset], env=env, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        r = subprocess.CompletedProcess([], -1, '', str(e))
     print('fromjson', r.returncode, (r.stdout + r.stderr).strip()[:400], os.path.exists(asset))
+    if r.returncode or not all(os.path.exists(f) for f in files):
+        sys.exit(f'UAssetGUI failed, {asset} was not written (the old one: git checkout -- mods/dragan_trap/src/out)')
 
 
 if __name__ == '__main__':

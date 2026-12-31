@@ -204,7 +204,10 @@ def _find_flag_table(s1, start):
 
 
 def _find_sysvars(s1, flag_at):
-    """Script variables sit right before the flag table: int32 count, {FString, int32 isStr, int32|FString}."""
+    """Script variables sit right before the flag table: int32 count, {FString, int32 isStr, int32|FString}.
+    The value of a variable can look like the count of a shorter table (SCENARIO_ANCHOR 21 in a 0x39 save). So the scan
+    does not stop at the first match: it keeps the longest table (the lowest offset)."""
+    best = None
     for p in range(flag_at - 8, max(0, flag_at - 20000), -1):
         n = struct.unpack_from('<i', s1, p)[0]
         if not 10 <= n <= 500: continue
@@ -218,10 +221,11 @@ def _find_sysvars(s1, flag_at):
                 vat = r.p; v = r.fstr() if is_str else r.i32()
                 ents.append({'name': nm, 'is_str': is_str, 'at': vat, 'end': r.p, 'value': v})
             if r.p == flag_at:
-                return {'count_at': p, 'end': flag_at, 'entries': ents}
+                best = {'count_at': p, 'end': flag_at, 'entries': ents}
         except (ParseError, struct.error):
             continue
-    raise ParseError('script-variable table not found')
+    if not best: raise ParseError('script-variable table not found')
+    return best
 
 
 # ---------------------------------------------------------------------------------------------------- the save
@@ -232,9 +236,10 @@ PROTECTED_SLOT1_SHA256 = '89B71FAE98FA5C1401851BB8F6A65629C5303270C6122286BF998D
 
 
 class Save:
-    def __init__(self, path):
+    def __init__(self, path, data=None):
+        """Parse the file at `path`, or `data` when the caller already has the bytes."""
         self.path = path
-        self.data = open(path, 'rb').read()
+        self.data = open(path, 'rb').read() if data is None else data
         try:
             self.hdr, self.props = tssave.parse(self.data)
             plain, ok = tssave.decrypt_blob(self.props[0]['data'])
@@ -258,7 +263,10 @@ class Save:
         s1 = bytes(self.s1)
         r = R(s1)
         self.parts = _skip_parts_before_units(r, self.version)
-        co, recs, end = tsunits.records(s1)
+        try:
+            co, recs, end = tsunits.records(s1)
+        except SystemExit as e:                      # tsunits is also a command-line tool: it stops with SystemExit
+            raise ParseError(str(e)) from None
         if co != self.parts['units_at']:
             raise ParseError(f'part walk ended at s1+{self.parts["units_at"]:#x}, unit array at s1+{co:#x}')
         self.units_count_at, self.unit_recs, self.units_end = co, recs, end
@@ -376,6 +384,7 @@ class Save:
         self.splice(s, e, rec2, f'{uid}: {old} -> {new}', status)
 
     def add_learned(self, uid, ability, passive, status):
+        tsunits.check_ability_id(ability)
         s, e = self.unit_record(uid); rec = bytes(self.s1[s:e])
         cpos, end, ents = tsunits.learned_list(rec)
         if ability in [x[1] for x in ents]: raise ValueError(f'{uid} already has {ability}')

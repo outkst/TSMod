@@ -3,7 +3,8 @@
   python tools/verify_stage.py <mod_dir>
 
 Checks per table: header/bulk/serial sizes consistent, FName hashes valid, every vanilla row still present,
-lists rows that changed and rows that were added (with their SelfId)."""
+lists rows that changed and rows that were added (with their SelfId).
+Exit code: 0 = all tables OK. 1 = problems found, no stage folder, or no DataTable in it."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths
@@ -13,8 +14,9 @@ import dtparse, tspak, uasset_edit as U
 GAME_PAK = paths.game_pak()
 mod = sys.argv[1]
 stage = os.path.join(mod, 'stage') if os.path.isdir(os.path.join(mod, 'stage')) else os.path.join(mod, 'build', 'stage')
+if not os.path.isdir(stage): sys.exit(f'no stage folder in {mod}: nothing was checked')
 pak = tspak.Pak(GAME_PAK)
-ok_all = True
+ok_all = True; checked = 0
 for root, _, files in os.walk(stage):
     for fn in files:
         if not fn.endswith('.uasset'): continue
@@ -40,6 +42,8 @@ for root, _, files in os.walk(stage):
         dupes = len(names_now) - len(set(names_now))
         good = all(sizes) and not missing and set(bad) <= set(vbad) and not unsplit and not dupes
         if unsplit or dupes: print(f'    !! {rel.split("/")[-1]}: unsplit numbered names {unsplit[:5]} dupes={dupes}')
-        ok_all &= good
+        ok_all &= good; checked += 1
         print(f"{'OK ' if good else 'BAD'} {rel.split('/')[-1]}: rows {len(vrows)}->{len(rows)} changed={changed} added={[(k, rows[k].get('SelfId', {}).get('v')) for k in added]} sizes={sizes} newbadhash={sorted(set(bad) - set(vbad))}")
+if not checked: sys.exit(f'no DataTable in {stage}: nothing was checked')
 print('ALL OK' if ok_all else 'PROBLEMS FOUND')
+sys.exit(0 if ok_all else 1)

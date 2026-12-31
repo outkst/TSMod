@@ -6,7 +6,8 @@ Game paks, resolution order:
 3. every Steam library listed in Steam's libraryfolders.vdf (Windows, Linux and Steam Deck, incl. SD cards);
 4. the usual Windows library folders.
 
-Saves (save_roots): Windows keeps them in Documents/My Games/TRIANGLE_STRATEGY/Steam. On Linux and Steam Deck the game
+Saves (save_roots): Windows keeps them in Documents/My Games/TRIANGLE_STRATEGY/Steam. Documents can be in a different
+place (OneDrive backup, a different drive): Windows gives the folder in the registry. On Linux and Steam Deck the game
 runs through Proton, which keeps the same folder inside the game's prefix:
 <library>/steamapps/compatdata/<app id>/pfx/drive_c/users/steamuser/Documents/My Games/TRIANGLE_STRATEGY/Steam.
 
@@ -20,6 +21,15 @@ SUB = os.path.join('steamapps', 'common', GAME_DIR, 'TRIANGLE_STRATEGY', 'Conten
 PAK_NAME = 'TRIANGLE_STRATEGY-WindowsNoEditor.pak'
 APP_ID = '1850510'                  # read from appmanifest_1850510.acf (2026-11-22); also found at run time
 SAVE_TAIL = os.path.join('My Games', 'TRIANGLE_STRATEGY', 'Steam')
+
+
+def shown(path, root):
+    """The path for a text: relative to root. On Windows there is no relative path to a different drive (relpath gives
+    ValueError): then the full path."""
+    try:
+        return os.path.relpath(path, root)
+    except ValueError:
+        return os.path.abspath(path)
 
 
 def steam_roots():
@@ -103,14 +113,30 @@ def game_pak():
     return os.path.join(paks_dir(), PAK_NAME)
 
 
+def windows_documents():
+    """The Documents folder that Windows gives in the registry, or None. OneDrive or the user can move this folder."""
+    if os.name != 'nt': return None
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') as k:
+            v = winreg.QueryValueEx(k, 'Personal')[0]
+    except OSError:
+        return None
+    v = os.path.expandvars(v) if isinstance(v, str) else ''
+    return v if os.path.isabs(v) else None
+
+
 def save_roots():
     """Folders holding <steam user id>/SaveGames: Documents on Windows, the Proton prefix(es) elsewhere."""
-    roots = [os.path.join(os.path.expanduser('~'), 'Documents', SAVE_TAIL)]
+    docs = [windows_documents(), os.path.join(os.path.expanduser('~'), 'Documents')]
+    roots = [os.path.join(d, SAVE_TAIL) for d in docs if d]
     for lib in library_dirs():
         for aid in app_ids():
             roots.append(os.path.join(lib, 'steamapps', 'compatdata', aid, 'pfx', 'drive_c', 'users', 'steamuser',
                                       'Documents', SAVE_TAIL))
-    out = []
+    out, seen = [], set()
     for r in roots:
-        if os.path.isdir(r) and r not in out: out.append(r)
+        k = os.path.normcase(os.path.normpath(r))
+        if os.path.isdir(r) and k not in seen: seen.add(k); out.append(r)
     return out

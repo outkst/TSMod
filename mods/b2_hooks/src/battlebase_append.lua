@@ -66,7 +66,14 @@ end
 
 -- Winter's Touch (Plinius, BATTLE_ABILITY_ICE_MAGIC_M103P, user 2026-11-19): after the cast, wet + freeze every square within
 --   2 (Manhattan) of the caster, his own included. Out-of-map squares are safe (tile lookup +f8ce90 bounds-checks) [read].
-local TSMOD_B2_WINTER = "BATTLE_ABILITY_ICE_MAGIC_M103P"
+--   Only for Plinius (by unit name or unit id): l_SelectedAttackInfo can be old in the action of another unit [inferred].
+local TSMOD_B2_PLINIUS, TSMOD_B2_WINTER = "UNIT_MASTER_CH_M103", "BATTLE_ABILITY_ICE_MAGIC_M103P"
+local function tsmod_b2_is_plinius(u)
+  if u == TSMOD_B2_PLINIUS then return true end
+  local ok, id = pcall(GetUnitGopId, u)
+  return ok and id == TSMOD_B2_PLINIUS
+end
+
 local function tsmod_b2_winter(activeUnit)
   local me = GetActorMapGridLocation(activeUnit)
   if me == nil then return end
@@ -91,6 +98,6 @@ function CheckTrapAndSlipAfterAction(activeUnit)
   local gid = (l_SelectedAttackInfo ~= nil) and l_SelectedAttackInfo.InfoGopId or nil
   if activeUnit == TSMOD_B2_THALAS and gid == TSMOD_B2_GALE then pcall(tsmod_b2_gale_carry) end
   if activeUnit == TSMOD_B2_SORSLEY and gid == TSMOD_B2_TAX then pcall(tsmod_b2_salt_tax) end
-  if gid == TSMOD_B2_WINTER then pcall(tsmod_b2_winter, activeUnit) end
+  if gid == TSMOD_B2_WINTER and tsmod_b2_is_plinius(activeUnit) then pcall(tsmod_b2_winter, activeUnit) end
   return tsmod_b2_orig_after(activeUnit)
 end
