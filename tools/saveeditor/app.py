@@ -1026,6 +1026,9 @@ class App(MoreTabs):
         p = filedialog.asksaveasfilename(defaultextension='.sav', filetypes=[('Save', '*.sav')],
                                          initialfile='edited_copy.sav')
         if not p: return
+        if self.safety.in_backups(p):          # the dialog can start there; prune deletes old backup folders
+            messagebox.showerror(APP, 'That is the editor\'s backup folder. Old backups are deleted, and a copy in one '
+                                      'of them is deleted with it. Pick a different folder.'); return
         if (os.path.abspath(os.path.dirname(p)) == os.path.abspath(self.dir_var.get())
                 or self.safety.is_game_save_location(p)):
             messagebox.showerror(APP, 'That is a game save folder or a game save file name. Use "Write to slot" or '

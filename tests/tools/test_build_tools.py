@@ -3,6 +3,7 @@
 No game, no `luac5.1`, no `repak`, and no UAssetGUI is necessary. Stubs replace these programs and the game pak.
 The tests write only in `tmp_path`.
 """
+import collections
 import importlib
 import importlib.util
 import json
@@ -156,6 +157,35 @@ def test_mod_json_is_utf8(build, monkeypatch):
     write(build.mod / 'mod.json', json.dumps({'name': 'M', 'dt_edits': [{'value': text}]}, ensure_ascii=False))
     monkeypatch.setattr(build.bm, 'open', lambda f, m='r', encoding='cp1252': open(f, m, encoding=encoding), raising=False)
     assert build.bm.collect([str(build.mod)])[2] == [{'value': text}]
+
+
+def other_drive(path, start=None):
+    """`os.path.relpath` as on Windows, when the 2 paths are on different drives."""
+    raise ValueError("path is on mount 'C:', start on mount 'D:'")
+
+
+def test_build_mod_folder_on_a_different_drive(build, monkeypatch):
+    """BT-27: a mod folder on a different drive than the tools does not stop the build. The comment has the full path."""
+    out = build.tmp / 'out'
+    monkeypatch.setattr(os.path, 'relpath', other_drive)
+    build.bm.main([str(build.mod)], None, str(out))
+    assert (out / 'M_P.pak').read_bytes() == b'new pak'
+    text = (out / 'src' / 'Newera_Handling' / 'Battle' / 'T.lua').read_text(encoding='utf-8')
+    assert f"appended from {build.mod / 'src' / 'a.lua'} =" in text
+
+
+def test_char_sheet_build_on_a_different_drive(tmp_path, monkeypatch):
+    """BT-28: `char_sheet` writes its sheet for a build on a different drive (stub tables, no recruit)."""
+    monkeypatch.setitem(sys.modules, 'npc_audit', types.SimpleNamespace(table=lambda n: {}))      # it reads the game
+    monkeypatch.setitem(sys.modules, 'kit_gaps', types.SimpleNamespace(load=dict, specs=list))
+    cs = load_script('tools', 'char_sheet.py')
+    monkeypatch.setattr(cs, 'staged', lambda d: collections.defaultdict(dict))
+    monkeypatch.setattr(cs, 'public_pages', lambda rows, c: None)      # it writes in the repository
+    monkeypatch.setattr(cs, 'OUT', write(tmp_path / 'docs' / 'CHARACTERS.md'))
+    monkeypatch.setattr(os.path, 'relpath', other_drive)
+    cs.main(str(tmp_path / 'b'))
+    text = (tmp_path / 'docs' / 'CHARACTERS.md').read_text(encoding='utf-8')
+    assert str(tmp_path / 'b').replace(os.sep, '/') in text
 
 
 @pytest.mark.parametrize('value', [100.1, 109.3, 0.15, 3000000.7, 5])

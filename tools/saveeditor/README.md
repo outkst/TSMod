@@ -118,7 +118,8 @@ items, story, every id anywhere in the file including saved battle state), with 
   Cloud saved to it), the editor first shows what is in the slot now and what you opened, and asks. With Yes, the
   replaced save stays in a pinned backup. A file that is not a slot, or a file in the backup folder, is not written this
   way: use the next two; **Copy to slot…** writes it into any other of the game's 10
-  slots, empty ones included; **Save copy as…** writes outside the save folder (never into a game save folder).
+  slots, empty ones included; **Save copy as…** writes outside the save folder (never into a game save folder
+  or the editor's backup folder).
 - Writes are refused while the game is running. Each write: the new bytes are parsed fully first, then the whole save folder
   is backed up, then the file is replaced and re-read.
 - **Slot 1 is locked.** It opens normally, but writing it needs a confirmation and typing `UNLOCK`, every time.

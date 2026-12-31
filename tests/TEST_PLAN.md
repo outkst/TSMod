@@ -61,6 +61,7 @@ A review of the save tools on 2026-12-31 found these defects. The code has the r
 | DEFECT-SE-17 | Copy to slot and Compare showed the open slot as a different slot if its path had a different spelling. | `tools/saveeditor/safety.py`, `other_slots` | SE-SAFE-46, SE-APP-19 |
 | DEFECT-SE-18 | `tssave` `encrypt` and `decrypt` could replace their input, and `encrypt` accepted a plaintext that was cut or incorrect. | `tools/tssave.py`, `check_plain` and the 2 commands | SE-TOOL-8, SE-TOOL-9 |
 | DEFECT-SE-19 | A negative stat of the last unit moved the end of the unit array. Thus, the editor showed and changed incorrect gold. | `tools/tsunits.py`, `unit_array`, and `tools/saveeditor/checks.py`, `stat_status` | SE-MODEL-60, SE-CHECK-5 |
+| DEFECT-SE-20 | "Save copy as…" could write in the backup folder. Later, `prune` deleted the copy with the old backup. | `tools/saveeditor/app.py`, `save_copy` | SE-APP-20 |
 
 # Part 1: save editor
 
@@ -384,6 +385,7 @@ This table shows each test. The marker column shows what the test must have. A t
 | SE-APP-17 | Learn with an empty box changes nothing (DEFECT-SE-11). (`test_learn_with_empty_box_does_nothing`) | a game save open, 1 unit selected, no text in the box | `learn` | no dialog, the save is not dirty | REQ-SE-48 | saves, Tk |
 | SE-APP-18 | an item of another category is Dangerous, and a new category clears the box (DEFECT-SE-12). (`test_add_item_of_other_category`) | a game save open, fake tables with 1 medal and 1 material, the category Class medals, and the answer No | `add_item` with the material. Then `switch_items` | 1 question, the save is not dirty, and the box is empty | REQ-SE-49 | saves, Tk |
 | SE-APP-19 | Copy to slot and Compare do not show the open slot, also if its path has a different spelling (regression, DEFECT-SE-17). (`test_slot_lists_do_not_show_the_open_slot`) | a slot opened with a path that has `./`. A stub records the lists | `copy_to_slot` and `compare_with('slot')`, no selection | no list has the name of the open slot. The list of Copy to slot has the 9 other slots | REQ-SE-53 | saves, Tk |
+| SE-APP-20 | "Save copy as…" does not write in the backup folder (regression, DEFECT-SE-20). (`test_save_copy_refuses_the_backup_folder`) | a game save open, 1 backup | `save_copy` to a new name in the backup, to the backup folder, and to a different folder | 2 messages with `backup folder`, and the backup folder does not change. The copy in the different folder has the bytes of the save | REQ-SE-45 | saves, Tk |
 
 ### Traceability matrix
 
@@ -435,7 +437,7 @@ This table shows the tests for each requirement.
 | REQ-SE-42 | SE-MODEL-55, SE-MODEL-56 |
 | REQ-SE-43 | SE-MODEL-57, SE-APP-16 |
 | REQ-SE-44 | SE-SAFE-35, SE-SAFE-36, SE-SAFE-37, SE-SAFE-38, SE-APP-13, SE-APP-14 |
-| REQ-SE-45 | SE-SAFE-39, SE-SAFE-40, SE-SAFE-41, SE-APP-15 |
+| REQ-SE-45 | SE-SAFE-39, SE-SAFE-40, SE-SAFE-41, SE-APP-15, SE-APP-20 |
 | REQ-SE-46 | SE-SAFE-29, SE-SAFE-42, SE-SAFE-43, SE-SAFE-45 |
 | REQ-SE-47 | SE-SAFE-44 |
 | REQ-SE-48 | SE-MODEL-58, SE-MODEL-59, SE-APP-17 |
@@ -708,6 +710,7 @@ The tests in `tests/tools/test_build_tools.py` examine the tools that build the 
 | `tools/build_mod.py` | After an error of `repak`, the folder `stage` is there again. | BT-4 |
 | `tools/build_mod.py` | A compiled script does not contain the folder of the person who builds. | BT-5 |
 | `tools/build_mod.py` | The build reads `mod.json` as UTF-8. It writes each decimal value as a 32-bit float. | BT-6, BT-7 |
+| `tools/build_mod.py`, `tools/char_sheet.py` | On Windows, a mod folder or a build on a different drive than the tools does not stop the tool. | BT-27, BT-28 |
 | `tools/verify_stage.py`, `tools/kit_audit.py` | The exit code is 0 only if the tool examined tables and found no problem (`verify_stage.py`). No stage folder is an error. | BT-8, BT-9, BT-10, BT-11 |
 | `tools/make_release.py` | The tool does not remove backups that the editor made in the release folder. It makes no release without a pak. | BT-12, BT-13, BT-14 |
 | `mods/npc_prohibit/make_mod.py` | Without the decompiled scripts, the generator writes nothing. | BT-15, BT-16 |

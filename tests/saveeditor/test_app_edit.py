@@ -579,3 +579,28 @@ def test_slot_lists_do_not_show_the_open_slot(opened, monkeypatch):
     label = model.SLOT_FILES[name]
     assert len(lists[0]) == 9 and len(lists) == 2
     assert not [x for options in lists for x in options if x == label or x.startswith(label + ' ')]
+
+
+@pytest.mark.saves
+def test_save_copy_refuses_the_backup_folder(opened, dialogs, monkeypatch, tmp_path):
+    """SE-APP-20: "Save copy as..." does not write in the backup folder, because `prune` deletes old backups
+    (regression, DEFECT-SE-20).
+
+    Preconditions: a game save open, 1 backup. Input: `save_copy` to a new name in the backup, to the backup folder, and
+    to a different folder.
+    Result: 2 messages with `backup folder`, and the backup folder does not change. The copy in the different folder has
+    the bytes of the save.
+    """
+    a = opened
+    a.backup_now()
+    dialogs.calls.clear()
+    bk = a.safety.list_backups()[0]['path']
+    before = sorted(os.listdir(bk)), os.listdir(a.safety.backup_dir)
+    copy = tmp_path / 'edited_copy.sav'
+    for path in (os.path.join(bk, copy.name), os.path.join(a.safety.backup_dir, copy.name), str(copy)):
+        monkeypatch.setattr(app.filedialog, 'asksaveasfilename', lambda path=path, **k: path)
+        a.save_copy()
+    assert dialogs.kinds() == ['error', 'error', 'info']
+    assert all('backup folder' in c[1][0] for c in dialogs.calls[:2])
+    assert (sorted(os.listdir(bk)), os.listdir(a.safety.backup_dir)) == before
+    assert copy.read_bytes() == a.save.encoded()

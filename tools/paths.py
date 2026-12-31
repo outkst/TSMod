@@ -23,6 +23,15 @@ APP_ID = '1850510'                  # read from appmanifest_1850510.acf (2026-11
 SAVE_TAIL = os.path.join('My Games', 'TRIANGLE_STRATEGY', 'Steam')
 
 
+def shown(path, root):
+    """The path for a text: relative to root. On Windows there is no relative path to a different drive (relpath gives
+    ValueError): then the full path."""
+    try:
+        return os.path.relpath(path, root)
+    except ValueError:
+        return os.path.abspath(path)
+
+
 def steam_roots():
     """Steam install folders on this machine (existing ones only)."""
     env = os.environ.get('TS_STEAM_ROOTS')

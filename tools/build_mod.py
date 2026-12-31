@@ -166,7 +166,7 @@ def collect(mod_dirs):
 def build_lua(target, base_path, append_paths, build, stage):
     src = open(base_path, encoding='utf-8').read()
     for a in append_paths:
-        src += f'\n-- ===== appended from {os.path.relpath(a, ROOT)} =====\n' + open(a, encoding='utf-8').read() + '\n'
+        src += f'\n-- ===== appended from {paths.shown(a, ROOT)} =====\n' + open(a, encoding='utf-8').read() + '\n'
     merged = os.path.join(build, 'src', target + '.lua')
     os.makedirs(os.path.dirname(merged), exist_ok=True)
     open(merged, 'w', encoding='utf-8').write(src)
