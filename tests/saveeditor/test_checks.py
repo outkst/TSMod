@@ -308,3 +308,25 @@ def test_report_scenario_anchor_range(where, dangerous):
         assert [(f.status, f.message) for f in story_f] == [(DANGER, f'{anchor} is not a story point')]
     else:
         assert story_f == []
+
+
+# ------------------------------------------------------------------------------------------------ item categories
+class FakeRows:
+    """A fake of the game tables: only the rows of each table."""
+    rows = {'GOP_Item_ClassMedal': {'ITEM_MEDAL_A': {}}, 'GOP_Item_UpgradeMaterial': {'ITEM_MATERIAL_A': {}}}
+
+
+@pytest.mark.parametrize('rid, tables, present, status', [
+    ('ITEM_MEDAL_A', ['GOP_Item_ClassMedal'], (), SAFE),
+    ('ITEM_MATERIAL_A', ['GOP_Item_ClassMedal'], (), DANGER),
+    ('ITEM_MATERIAL_A', ['GOP_Item_ClassMedal'], ('ITEM_MATERIAL_A',), SAFE),
+    ('ITEM_MATERIAL_A', ['NOT_LOADED'], (), SAFE),
+])
+def test_item_map_status_by_category(rid, tables, present, status):
+    """SE-CHECK-19: `item_map_status` gives Dangerous for an item of another category (regression, DEFECT-SE-12).
+
+    Preconditions: a fake with 1 medal and 1 material. Input: the medal in the medals. The material in the medals:
+    new, and already there. A category whose table did not load.
+    Result: Safe, Dangerous, Safe, Safe.
+    """
+    assert checks.item_map_status(FakeRows(), rid, tables, present)[0] == status

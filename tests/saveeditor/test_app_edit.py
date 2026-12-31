@@ -400,3 +400,152 @@ def test_edit_bad_reparse_after_direct_change_restores_save(opened, dialogs, mon
     assert dialogs.kinds() == ['error'] and bad == [1]
     assert s.plaintext() == plain
     assert (s.dirty, s.history, len(s._undo)) == (False, [], 0)
+
+
+# ------------------------------------------------------------------------------------------------ write to a slot
+def _write_ready(a, monkeypatch):
+    """1 change in the open save. `find_save_dirs` gives no folder. Returns the bytes that were opened."""
+    monkeypatch.setattr(safety, 'find_save_dirs', lambda: [])
+    assert a.edit(SAFE, 'gold', _gold_edit(a))
+    return a.save.data
+
+
+def _newer_save(a):
+    """Puts a different save (gold + 1000) in the slot, as the game or Steam Cloud does. Returns its bytes."""
+    s = model.Save(a.path)
+    s.set_i32(s.gold_at, s.gold + 1000, 'gold', SAFE)
+    with open(a.path, 'wb') as f:
+        f.write(s.encoded())
+    return s.encoded()
+
+
+@pytest.mark.saves
+def test_write_slot_not_changed_asks_1_time(opened, dialogs, monkeypatch):
+    """SE-APP-13: a write to a slot that did not change since it was opened shows 1 question, as before.
+
+    Preconditions: a game save open with 1 change. Input: `write_slot`, the answers are Yes.
+    Result: 1 question and 1 message. The file has the new gold. The backup is not pinned.
+    """
+    a = opened
+    _write_ready(a, monkeypatch)
+    gold = a.save.gold
+    a.write_slot()
+    assert dialogs.kinds() == ['ask', 'info']
+    assert model.Save(a.path).gold == gold
+    assert [b['pinned'] for b in a.safety.list_backups()] == [False]
+
+
+@pytest.mark.saves
+@pytest.mark.parametrize('answer', [False, True])
+def test_write_slot_changed_since_open_asks_first(opened, dialogs, monkeypatch, answer):
+    """SE-APP-14: if the slot changed since it was opened, `write_slot` first shows the 2 saves and asks (DEFECT-SE-7).
+
+    Preconditions: a game save open with 1 change. Then a different save goes into the slot. Input: `write_slot` with
+    No, and with Yes.
+    Result: the first question tells about the change. No: the slot keeps the newer save, and there is no backup.
+    Yes: the slot has the change, and a pinned backup has the newer save.
+    """
+    a = opened
+    _write_ready(a, monkeypatch)
+    gold = a.save.gold
+    newer = _newer_save(a)
+    dialogs.answer = answer
+    a.write_slot()
+    assert 'CHANGED' in dialogs.calls[0][1][0] and 'In the slot now:' in dialogs.calls[0][1][0]
+    if not answer:
+        assert dialogs.kinds() == ['ask']
+        assert open(a.path, 'rb').read() == newer and a.safety.list_backups() == []
+        assert a.save.dirty
+        return
+    assert model.Save(a.path).gold == gold
+    [b] = a.safety.list_backups()
+    assert b['pinned']
+    assert open(os.path.join(b['path'], os.path.basename(a.path)), 'rb').read() == newer
+
+
+@pytest.mark.saves
+def test_write_slot_refuses_a_backup_and_other_files(opened, dialogs, monkeypatch, tmp_path):
+    """SE-APP-15: `write_slot` does not write to a backup or to a file that is not a slot (DEFECT-SE-8).
+
+    Preconditions: 1 backup. Input: open the save in the backup, change it, `write_slot`. The same with `friend.sav`.
+    Result: 1 message for each, no question, and the bytes of the 2 files do not change.
+    """
+    a = opened
+    a.backup_now()
+    data = a.save.data
+    friend = tmp_path / 'friend.sav'
+    friend.write_bytes(data)
+    for path in (os.path.join(a.safety.list_backups()[0]['path'], os.path.basename(a.path)), str(friend)):
+        a.save = None
+        a.open_path(path)
+        _write_ready(a, monkeypatch)
+        dialogs.calls.clear()
+        a.write_slot()
+        assert dialogs.kinds() == ['info']
+        assert open(path, 'rb').read() == data
+
+
+# ------------------------------------------------------------------------------------------------ files that do not parse
+@pytest.mark.saves
+def test_slot_that_does_not_parse_stays_in_the_list(opened, dialogs, monkeypatch):
+    """SE-APP-16: a slot with a unit value that is not in the limits does not stop the editor (DEFECT-SE-6).
+
+    Preconditions: a game save open. A second slot with a correct checksum and HP 10000. Input: `refresh_slots`,
+    "Add unit from another save", and "Compare" with that file.
+    Result: the list shows the slot with `cannot read`. The 2 other actions show an error. The open save stays.
+    """
+    a = opened
+    s = model.Save(a.path)
+    start, _ = s.unit_record(s.unit_ids()[0])
+    s.s1[start + 84 + 20:start + 84 + 24] = (10000).to_bytes(4, 'little')
+    bad = os.path.join(os.path.dirname(a.path), 'TRIANGLE_STRATEGY-SaveData_9.sav')
+    with open(bad, 'wb') as f:
+        f.write(s.encoded())
+    a.refresh_slots()
+    assert any('cannot read' in x for x in a.slot_box['values'])
+    monkeypatch.setattr(app.filedialog, 'askopenfilename', lambda *x, **k: bad)
+    a.inject_unit()
+    a.compare_with('file')
+    assert dialogs.kinds() == ['error', 'error'] and a.save is not None
+
+
+# ------------------------------------------------------------------------------------------------ learn and items
+@pytest.mark.saves
+def test_learn_with_empty_box_does_nothing(opened, dialogs):
+    """SE-APP-17: Learn with an empty box changes nothing (DEFECT-SE-11).
+
+    Preconditions: a game save open, 1 unit selected, no text in the box. Input: `learn`.
+    Result: no dialog, the save is not dirty.
+    """
+    a = opened
+    a.unit_tv.selection_set(a.save.unit_ids()[0])
+    a.show_unit()
+    a.learn_var.set('')
+    a.learn()
+    assert dialogs.calls == [] and not a.save.dirty
+
+
+@pytest.mark.saves
+def test_add_item_of_other_category(opened, dialogs):
+    """SE-APP-18: an item of another category is Dangerous, and a new category clears the box (DEFECT-SE-12).
+
+    Preconditions: a game save open, fake tables with 1 medal and 1 material, the category Class medals, and the
+    answer No. Input: `add_item` with the material. Then `switch_items`.
+    Result: 1 question, the save is not dirty, and the box is empty.
+    """
+    a = opened
+
+    class Tables:
+        rows = {'GOP_Item_ClassMedal': {'ITEM_MEDAL_T': {}}, 'GOP_Item_UpgradeMaterial': {'ITEM_MATERIAL_T': {}}}
+        all_ids = {'ITEM_MEDAL_T', 'ITEM_MATERIAL_T'}
+        name_of = staticmethod(lambda rid: rid)
+
+    a.T = Tables()
+    dialogs.answer = False
+    a.item_map.set('Class medals')
+    a.add_item_var.set('ITEM_MATERIAL_T')
+    a.add_item()
+    assert dialogs.kinds() == ['ask'] and 'Dangerous' in dialogs.calls[0][1][0]
+    assert not a.save.dirty
+    a.switch_items()
+    assert a.add_item_var.get() == ''

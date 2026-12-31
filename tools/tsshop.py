@@ -7,10 +7,14 @@ Stock table = consecutive entries {FString item id, int32 remaining stock, 6 byt
   b0 status flags (0x02 seems to mean "sold out": 07 = shop item at 0, 05 = shop item with stock; 0c/0d = exchange),
   b1 bitmask of restock flags already applied, 2 bytes 0, 2 small bytes}.
 `refill` sets stock for items whose id matches a regex. For shop items marked sold out (b0 & 0x02) it also copies
-b0/b1 from an in-stock entry of the same kind, so the item becomes purchasable again. Writes a new file and re-verifies.
+b0/b1 from an in-stock entry of the same kind, so the item becomes purchasable again. Writes a new file (never over
+its input), and only after the new save passes the checks.
 """
 import re, struct, sys
 import tssave, tsunits
+
+
+MIN_ROWS = 20                        # a shorter run is not the stock table (it has 191 rows in real saves)
 
 
 def _s1(path):
@@ -30,18 +34,19 @@ def _entry(s, o):
 
 
 def table(s):
-    """Find the stock table: the longest run of entries that contains ITEM_CLASSMEDAL_MIDDLE."""
-    anchor = s.find(b'ITEM_CLASSMEDAL_MIDDLE\x00') - 4
-    assert anchor > 0, 'stock table not found'
-    best = None
-    for start in range(max(0, anchor - 6000), anchor + 1):
-        o, run = start, []
-        while True:
-            r = _entry(s, o)
-            if not r: break
-            run.append(r); o = r[4]
-        if any(r[0] == 'ITEM_CLASSMEDAL_MIDDLE' for r in run) and (best is None or len(run) > len(best)):
-            best = run
+    """Find the stock table: the longest run of entries that contains ITEM_CLASSMEDAL_MIDDLE. The id is also in the
+    inventory when the player owns that medal, so every occurrence is tried (as features.shop in the save editor)."""
+    best = []
+    for m in re.finditer(rb'ITEM_CLASSMEDAL_MIDDLE\x00', s):
+        anchor = m.start() - 4
+        for start in range(max(0, anchor - 8000), anchor + 1):
+            o, run = start, []
+            while True:
+                r = _entry(s, o)
+                if not r: break
+                run.append(r); o = r[4]
+            if len(run) > len(best) and any(r[0] == 'ITEM_CLASSMEDAL_MIDDLE' for r in run): best = run
+    if len(best) < MIN_ROWS: raise SystemExit(f'stock table not found (the longest run has {len(best)} rows)')
     return best
 
 
@@ -63,12 +68,13 @@ def refill(src, dst, rules):
                 changed.append((sid, stock, cnt, tail.hex(' '), bytes(s[e + 4:e + 10]).hex(' ')))
                 break
     new_plain = plain[:a] + bytes(s) + plain[a + n:]
-    open(dst, 'wb').write(tssave.replace_blob(data, props, tssave.encrypt_blob(new_plain)))
-    # verify: everything outside the changed bytes identical; table re-reads
-    _, _, vplain, va, vn = _s1(dst)
-    assert vplain[va:va + vn] == bytes(s) and len(vplain) == len(plain)
-    after = {r[0]: r[2] for r in table(vplain[va:va + vn])}
-    for sid, old, cnt, *_ in changed: assert after[sid] == cnt
+    with tssave.checked_out(dst, src) as tmp:
+        with open(tmp, 'wb') as f: f.write(tssave.replace_blob(data, props, tssave.encrypt_blob(new_plain)))
+        # verify: everything outside the changed bytes identical; table re-reads
+        _, _, vplain, va, vn = _s1(tmp)
+        assert vplain[va:va + vn] == bytes(s) and len(vplain) == len(plain)
+        after = {r[0]: r[2] for r in table(vplain[va:va + vn])}
+        for sid, old, cnt, *_ in changed: assert after[sid] == cnt
     return changed
 
 

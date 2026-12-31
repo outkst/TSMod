@@ -2,7 +2,7 @@
 
   python tssave.py info <file.sav>
 """
-import struct, sys
+import contextlib, os, struct, sys
 
 
 class R:
@@ -95,6 +95,21 @@ def replace_blob(data, props, new_blob):
     size_pos = data.rfind(struct.pack('<q', old + 4), 0, off)
     struct.pack_into('<q', out, size_pos, len(new_blob) + 4)
     return bytes(out)
+
+
+@contextlib.contextmanager
+def checked_out(out, *inputs):
+    """For the command-line tools that write a save. Gives the path of a temporary file: write the new save there and
+    check it. Only if no check fails, the temporary file becomes `out`. An `out` that is one of the inputs is refused."""
+    real = lambda p: os.path.normcase(os.path.realpath(p))
+    if real(out) in [real(p) for p in inputs]:
+        raise SystemExit(f'{out} is an input file: give the output a different name. Nothing was written.')
+    tmp = out + '.tsmod_tmp'
+    try:
+        yield tmp
+        os.replace(tmp, out)
+    finally:
+        if os.path.exists(tmp): os.remove(tmp)
 
 
 def sections(plain):

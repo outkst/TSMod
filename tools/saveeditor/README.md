@@ -74,7 +74,7 @@ items, story, every id anywhere in the file including saved battle state), with 
   and the Windows user name removed, its `UE4Minidump.dmp` if ticked (a memory snapshot, not cleaned), the TSMod log
   (`TSMod_log.txt` / `.old.txt` from the game's folder, cleaned the same way) and `info.txt` (TSMod pak hash, editor
   version, Steam build). Read-only on the game; nothing is sent.
-- **Items:** battle items, materials, class medals, accessories, notes: change counts, add, remove.
+- **Items:** battle items, materials, class medals, accessories, notes: change counts, add, remove. An item from another category is Dangerous.
 - **Shop:** shop and quartermaster stock; set any row, or **Restock all sold-out** (sold-out items become buyable again).
 - **Quietus:** the Quietus orders in the save; add or toggle them.
 - **Unlocks:** mental mock battles (cleared on Normal / Hard) and character-story episodes.
@@ -103,16 +103,21 @@ items, story, every id anywhere in the file including saved battle state), with 
   The flags list is grouped by chapter (with how many are set), searchable, and toggles a flag with a double-click.
 - **Issues:** the legality report (above).
 - **Backups:** every write and restore first copies the whole save folder to `editor_data/backups/<time>/` with SHA-256
-  checks. The last 40 are kept; **Pin** keeps one forever; **Restore** puts one file back (game closed, folder backed up first).
+  checks (from a folder that is not a SaveGames folder of the game, only the `.sav` files). The last 40 are kept; **Pin**
+  keeps one forever; **Restore** puts one file back (game closed, folder backed up first).
 - **Compare:** every difference between the open save and another slot, a backup or a file (overview, story flags,
-  script variables, units, items, Quietus, shop), with a filter.
+  script variables, dialogue choices, units, items, Quietus, shop), with a filter. If the game state differs only in
+  data that the list does not read, one "Raw" row says so.
 - **Changes:** what you've edited since opening the slot. **Undo / Redo** (Ctrl+Z / Ctrl+Y) step through edits.
 - Hover any row for what its rating means. The Overview says whether the installed TSMod pak has every TSMod id the
   save uses (if not, the save probably needs another TSMod version).
 
 ## Writing
 - Pick a save in the **Slot** list (it starts on "Select a save file…").
-- **Write to slot** writes the open save back to its slot; **Copy to slot…** writes it into any other of the game's 10
+- **Write to slot** writes the open save back to its slot. If the slot changed after you opened it (the game or Steam
+  Cloud saved to it), the editor first shows what is in the slot now and what you opened, and asks. With Yes, the
+  replaced save stays in a pinned backup. A file that is not a slot, or a file in the backup folder, is not written this
+  way: use the next two; **Copy to slot…** writes it into any other of the game's 10
   slots, empty ones included; **Save copy as…** writes outside the save folder (never into a game save folder).
 - Writes are refused while the game is running. Each write: the new bytes are parsed fully first, then the whole save folder
   is backed up, then the file is replaced and re-read.

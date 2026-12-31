@@ -206,14 +206,29 @@ def import_unit(save, d, status):
 
 
 # ---------------------------------------------------------------------------------------------------- compare
+def _shop_rows(save):
+    """{(id, occurrence): stock}: an item can be both a shop and an exchange entry, so the id alone is not unique."""
+    out = {}
+    for sid, _, stock, _ in shop(save):
+        n = 1
+        while (sid, n) in out: n += 1
+        out[sid, n] = stock
+    return out
+
+
+PARTY = {0: 'never joined', 1: 'in the party', 2: 'left'}      # record end - 7 (SAVE_FORMAT.md)
+
+
 def compare(a, b, T=None):
-    """[(area, item, value in A, value in B)] for every located field that differs."""
+    """[(area, item, value in A, value in B)] for every located field that differs. If the game state differs only in
+    bytes that this list does not read, one 'Raw' row says so: an empty list means the same game state."""
     nm = (lambda x: T.name_of(x)) if T else (lambda x: x)
     out = []
     for k in ('leader', 'level', 'play_time', 'saved'):
         va, vb = a.preview.get(k), b.preview.get(k)
         if k == 'saved': va, vb = str(va)[:16], str(vb)[:16]
         if va != vb: out.append(('Overview', k.replace('_', ' '), va, vb))
+    n_preview = len(out)                             # the rows above come from the preview, not from the game state
     if a.gold != b.gold: out.append(('Overview', 'Gold', f'{a.gold:,}', f'{b.gold:,}'))
     for i, label in enumerate(['(unused)', 'Liberty', 'Utility', 'Morality']):
         va, vb = a.parts['convictions']['a'][i][1], b.parts['convictions']['a'][i][1]
@@ -224,11 +239,22 @@ def compare(a, b, T=None):
     fa = {n: v for n, _, v in a.flags['entries']}; fb = {n: v for n, _, v in b.flags['entries']}
     for k in sorted(set(fa) | set(fb)):
         if fa.get(k) != fb.get(k): out.append(('Story flags', k, fa.get(k), fb.get(k)))
+    for part, area in (('story_chart', 'Story chart'), ('choices', 'Dialogue choices')):
+        flat = lambda v: tuple(int(x[1]) for x in v) if isinstance(v, list) else v[1]
+        ca = {k: flat(v) for k, v in a.parts[part].items()}; cb = {k: flat(v) for k, v in b.parts[part].items()}
+        for k in sorted(set(ca) | set(cb)):
+            if ca.get(k) != cb.get(k): out.append((area, k, ca.get(k, '—'), cb.get(k, '—')))
     ua, ub = set(a.unit_ids()), set(b.unit_ids())
     for u in sorted(ua | ub):
         if u not in ua or u not in ub:
             out.append(('Units', nm(u), 'present' if u in ua else '—', 'present' if u in ub else '—')); continue
         ia, ib = a.unit_info(u), b.unit_info(u)
+        va, vb = a.s1[a.unit_record(u)[1] - 7], b.s1[b.unit_record(u)[1] - 7]
+        if va != vb: out.append(('Units', f'{nm(u)}: party', PARTY.get(va, va), PARTY.get(vb, vb)))
+        va, vb = a.unit_squad(u), b.unit_squad(u)
+        if va != vb:
+            sq = lambda v: '?' if v is None else a.SQUADS[v]
+            out.append(('Units', f'{nm(u)}: Golden Route regiment', sq(va), sq(vb)))
         for k, v in ia['stats'].items():
             if v != ib['stats'][k]: out.append(('Units', f'{nm(u)}: {k}', v, ib['stats'][k]))
         for k in ('params', 'jobs', 'weapons'):
@@ -247,10 +273,14 @@ def compare(a, b, T=None):
     oa = {k: (v, f) for k, _, v, _, f in a.parts['orders']}; ob = {k: (v, f) for k, _, v, _, f in b.parts['orders']}
     for k in sorted(set(oa) | set(ob)):
         if oa.get(k) != ob.get(k): out.append(('Quietus', nm(k), oa.get(k, '—'), ob.get(k, '—')))
-    sa = {r[0]: r[2] for r in shop(a)}; sb = {r[0]: r[2] for r in shop(b)}
+    sa, sb = _shop_rows(a), _shop_rows(b)
     for k in sorted(set(sa) | set(sb)):
-        if sa.get(k) != sb.get(k): out.append(('Shop', nm(k), sa.get(k, '—'), sb.get(k, '—')))
+        if sa.get(k) != sb.get(k):
+            out.append(('Shop', nm(k[0]) + (f' (entry {k[1]})' if k[1] > 1 else ''), sa.get(k, '—'), sb.get(k, '—')))
     if len(a.s1) != len(b.s1): out.append(('Raw', 'game-state size', f'{len(a.s1):,} bytes', f'{len(b.s1):,} bytes'))
+    if a.s1 != b.s1 and len(out) == n_preview:
+        n = sum(x != y for x, y in zip(a.s1, b.s1))
+        out.append(('Raw', 'game state', '', f'{n:,} byte(s) differ in parts that this list does not read'))
     return out
 
 

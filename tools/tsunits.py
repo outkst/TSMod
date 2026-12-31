@@ -13,7 +13,7 @@ Layout (game-state section s1), from ShaneQi's s1parse.js: an int32 count, then 
 back to back, sorted by unit-master id. Each record starts with the unit-master FString. The array is
 followed by the world tail (leader-name FString, then gold). JoinParty can only flag an existing record,
 and records are created only at New Game, so a unit added to an existing save needs its record injected.
-`inject` never writes over its inputs; it writes a new file and re-verifies it.
+The commands never write over their inputs. They write a temporary file, verify it, and then give it the output name.
 """
 import os, re, struct, sys
 import tssave
@@ -99,17 +99,18 @@ def inject(target, template, uid, out):
     struct.pack_into('<i', new_s1, co, len(recs) + 1)
     new_plain = splice_s1(tplain, bytes(new_s1))
     blob = tssave.encrypt_blob(new_plain)
-    open(out, 'wb').write(tssave.replace_blob(tdata, tprops, blob))
-    # verify
-    _, _, vplain = _load(out)
-    va, vn = tssave.sections(vplain)[0][1]; v1 = vplain[va:va + vn]
-    vco, vrecs, _ = records(v1)
-    assert [r[0] for r in vrecs] == sorted([r[0] for r in recs] + [uid]), 'record order mismatch'
-    assert v1[vrecs[[r[0] for r in vrecs].index(uid)][1]:][:len(rec)] == rec, 'record bytes mismatch'
-    assert gold(v1) == gold(s1), 'gold changed'
-    assert vplain[0x40:ta - 4] == tplain[0x40:ta - 4], 's0 changed'
-    assert vplain[:0x0c] == tplain[:0x0c] and vplain[0x20:0x40] == tplain[0x20:0x40], 'header changed'
-    assert vplain[va + vn:-20] == tplain[ta + tn:-20], 's2 changed'
+    with tssave.checked_out(out, target, template) as tmp:
+        with open(tmp, 'wb') as f: f.write(tssave.replace_blob(tdata, tprops, blob))
+        # verify
+        _, _, vplain = _load(tmp)
+        va, vn = tssave.sections(vplain)[0][1]; v1 = vplain[va:va + vn]
+        vco, vrecs, _ = records(v1)
+        assert [r[0] for r in vrecs] == sorted([r[0] for r in recs] + [uid]), 'record order mismatch'
+        assert v1[vrecs[[r[0] for r in vrecs].index(uid)][1]:][:len(rec)] == rec, 'record bytes mismatch'
+        assert gold(v1) == gold(s1), 'gold changed'
+        assert vplain[0x40:ta - 4] == tplain[0x40:ta - 4], 's0 changed'
+        assert vplain[:0x0c] == tplain[:0x0c] and vplain[0x20:0x40] == tplain[0x20:0x40], 'header changed'
+        assert vplain[va + vn:-20] == tplain[ta + tn:-20], 's2 changed'
     print(f'injected {uid} ({len(rec)} bytes) at s1+{pos}; units {len(recs)} -> {len(vrecs)}; gold {gold(v1)}; wrote {out}')
 
 
@@ -130,14 +131,15 @@ def set_string(target, uid, old, new, out, replace_all=False, first=False):
     rec2 = rec.replace(fs(old), fs(new), 1 if first else -1)
     new_s1 = s1[:s] + rec2 + s1[e:]
     new_plain = splice_s1(plain, new_s1)
-    open(out, 'wb').write(tssave.replace_blob(data, props, tssave.encrypt_blob(new_plain)))
-    _, _, vplain = _load(out)
-    va, vn = tssave.sections(vplain)[0][1]; v1 = vplain[va:va + vn]
-    _, vrecs, _ = records(v1)
-    assert [x[0] for x in vrecs] == [x[0] for x in recs]
-    vr = [x for x in vrecs if x[0] == uid][0]
-    assert v1[vr[1]:vr[2]] == rec2 and gold(v1) == gold(s1)
-    assert tssave.units(vplain)[uid]['level'] == tssave.units(plain)[uid]['level']
+    with tssave.checked_out(out, target) as tmp:
+        with open(tmp, 'wb') as f: f.write(tssave.replace_blob(data, props, tssave.encrypt_blob(new_plain)))
+        _, _, vplain = _load(tmp)
+        va, vn = tssave.sections(vplain)[0][1]; v1 = vplain[va:va + vn]
+        _, vrecs, _ = records(v1)
+        assert [x[0] for x in vrecs] == [x[0] for x in recs]
+        vr = [x for x in vrecs if x[0] == uid][0]
+        assert v1[vr[1]:vr[2]] == rec2 and gold(v1) == gold(s1)
+        assert tssave.units(vplain)[uid]['level'] == tssave.units(plain)[uid]['level']
     print(f'{uid}: {old} -> {new} ({len(rec)} -> {len(rec2)} bytes); wrote {out}')
 
 
@@ -155,12 +157,13 @@ def patch_record(target, uid, find, repl, out):
     if rec.count(find) != 1: raise SystemExit(f'pattern occurs {rec.count(find)} times in {uid}')
     rec2 = rec.replace(find, repl)
     new_plain = splice_s1(plain, s1[:s] + rec2 + s1[e:])
-    open(out, 'wb').write(tssave.replace_blob(data, props, tssave.encrypt_blob(new_plain)))
-    _, _, vplain = _load(out)
-    va, vn = tssave.sections(vplain)[0][1]; v1 = vplain[va:va + vn]
-    _, vrecs, _ = records(v1)
-    assert [x[0] for x in vrecs] == [x[0] for x in recs] and gold(v1) == gold(s1)
-    vr = [x for x in vrecs if x[0] == uid][0]; assert v1[vr[1]:vr[2]] == rec2
+    with tssave.checked_out(out, target) as tmp:
+        with open(tmp, 'wb') as f: f.write(tssave.replace_blob(data, props, tssave.encrypt_blob(new_plain)))
+        _, _, vplain = _load(tmp)
+        va, vn = tssave.sections(vplain)[0][1]; v1 = vplain[va:va + vn]
+        _, vrecs, _ = records(v1)
+        assert [x[0] for x in vrecs] == [x[0] for x in recs] and gold(v1) == gold(s1)
+        vr = [x for x in vrecs if x[0] == uid][0]; assert v1[vr[1]:vr[2]] == rec2
     print(f'{uid}: patched ({len(rec)} -> {len(rec2)} bytes); wrote {out}')
 
 
@@ -198,8 +201,15 @@ def learned_list(rec):
     return best
 
 
+def check_ability_id(ability):
+    """ValueError for an id that learned_list cannot read back: one such entry hides the whole learned list."""
+    if not re.fullmatch(r'BATTLE_ABILITY_[A-Za-z0-9_]{1,63}', ability):
+        raise ValueError(f'{ability!r} is not a move id (BATTLE_ABILITY_…)')
+
+
 def add_learned(target, uid, ability, passive, out):
     """Append an ability to a unit's learned list (e.g. a learn-table entry below the unit's current level)."""
+    check_ability_id(ability)
     _, _, plain = _load(target)
     a, n = tssave.sections(plain)[0][1]; s1 = plain[a:a + n]
     _, s, e = [x for x in records(s1)[1] if x[0] == uid][0]
@@ -255,6 +265,7 @@ def add_passive(target, uid, ability, correctparam, out):
 def set_level(target, uid, level, out):
     """Set a unit's level (EXP to 0) in its stat block (SAVE_FORMAT.md: 16 int32 at record +84, level first).
     Stats are copies the game recomputes on level-up and battle entry. Cleanup test, 2026-11-20."""
+    if not 1 <= int(level) <= 99: raise SystemExit(f'level {level} is outside 1-99. Nothing was written.')
     rec = _record(target, uid); blk = rec[84:84 + 64]
     lv, ex = struct.unpack_from('<ii', blk)
     if not (1 <= lv <= 99): raise SystemExit(f'unexpected stat block in {uid} (level {lv})')

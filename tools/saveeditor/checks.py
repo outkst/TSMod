@@ -73,6 +73,15 @@ def id_status(T, rid, kind=''):
     return DANGER, f'unknown {kind or "game"} id: the game can crash while loading this save'
 
 
+def item_map_status(T, rid, tables, present=()):
+    """Rating for putting an item id into one inventory category. tables: the game tables of that category. present: the
+    ids that the category already has in this save."""
+    known = set()
+    for t in tables: known |= set(T.rows.get(t, {}))
+    if not known or rid in known or rid in present: return SAFE, ''
+    return DANGER, 'this id does not belong in this item category: pick it from the list of the category'
+
+
 def unknown_ids(T, blob):
     """Ids in some save bytes (e.g. a unit record being imported) that no table of the game or the installed TSMod pak
     has, without drop/money ids and the known harmless orphans."""
