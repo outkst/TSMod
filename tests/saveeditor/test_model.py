@@ -907,3 +907,23 @@ def test_add_learned_longest_id_can_be_read_back():
     s = _unit_save(['BATTLE_ABILITY_TEST_A'])
     s.add_learned('U', 'BATTLE_ABILITY_' + 'A' * 63, 0, 'risky')
     assert _learned_names(s) == ['BATTLE_ABILITY_TEST_A', 'BATTLE_ABILITY_' + 'A' * 63]
+
+
+@pytest.mark.saves
+@pytest.mark.parametrize('version', [0x34, 0x39])
+@pytest.mark.parametrize('value', [-1, -2, -10, -32])
+def test_negative_stat_of_the_last_unit_keeps_the_end_of_the_array(save_of_version, version, value):
+    """SE-MODEL-60: a negative stat of the last unit does not move the end of the unit array (regression, DEFECT-SE-19).
+
+    Preconditions: a copy of a game save of the version. Input: each int stat without a limit = the value, 1 at a time.
+    Result: the same gold, the same position of the gold, and `unit_info` gives the value.
+    """
+    s = model.Save(save_of_version(version))
+    uid = s.unit_ids()[-1]
+    gold, at = s.gold, s.gold_at
+    for stat in ('jump_up', 'jump_down', 'tp', 'str', 'int', 'dex', 'agi', 'luk', 'def', 'mdf'):
+        old = s.unit_info(uid)['stats'][stat]
+        s.set_unit_stat(uid, stat, value, 'danger')
+        assert (s.gold, s.gold_at) == (gold, at), stat
+        assert s.unit_info(uid)['stats'][stat] == value
+        s.set_unit_stat(uid, stat, old, 'risky')

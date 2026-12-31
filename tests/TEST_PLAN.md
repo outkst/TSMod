@@ -1,6 +1,6 @@
 # Test plan: save editor, Lua hooks, and build tools
 
-This plan gives the unit tests of the save editor (`tools/saveeditor`) and the stub tests of the Lua hooks (`mods/dragan_trap`, `mods/landroi_heroic_end`, and `mods/d_hooks`), and the tests of the build tools. The method comes from Bill Laboon, "A Friendly Introduction to Software Testing" (chapters 4, 6, 13, and 14):
+This plan gives the unit tests of the save editor (`tools/saveeditor`) and the stub tests of the Lua hooks (`mods/dragan_trap`, `mods/landroi_heroic_end`, `mods/d_hooks`, and `mods/b2_hooks`), and the tests of the build tools. The method comes from Bill Laboon, "A Friendly Introduction to Software Testing" (chapters 4, 6, 13, and 14):
 
 - Each function has equivalence classes. The tests use the boundary values on the 2 sides of each limit, and 1 middle value of each class.
 - The tests include usual conditions, edge conditions, and corner conditions. They include conditions that are satisfactory and conditions that are not satisfactory.
@@ -57,6 +57,10 @@ A review of the save tools on 2026-12-31 found these defects. The code has the r
 | DEFECT-SE-13 | Compare showed no difference for the squad, the party state, the dialogue choices, the story chart, and a double shop row. | `tools/saveeditor/features.py`, `compare` | SE-FEAT-2, SE-FEAT-3, SE-FEAT-4, SE-FEAT-5, SE-FEAT-6 |
 | DEFECT-SE-14 | `tsunits` and `tsshop` could replace their input before the check of the new file. | `tools/tssave.py`, `checked_out` | SE-TOOL-1, SE-TOOL-2, SE-TOOL-3 |
 | DEFECT-SE-15 | `tsshop` changed the inventory, not the shop, when the player had the medal. | `tools/tsshop.py`, `table` | SE-TOOL-5, SE-TOOL-6 |
+| DEFECT-SE-16 | A backup that stopped (a full disk) stayed on the disk. The Backups tab did not show it, and `prune` did not delete it. | `tools/saveeditor/safety.py`, `backup` | SE-SAFE-29, SE-SAFE-43, SE-SAFE-45 |
+| DEFECT-SE-17 | Copy to slot and Compare showed the open slot as a different slot if its path had a different spelling. | `tools/saveeditor/safety.py`, `other_slots` | SE-SAFE-46, SE-APP-19 |
+| DEFECT-SE-18 | `tssave` `encrypt` and `decrypt` could replace their input, and `encrypt` accepted a plaintext that was cut or incorrect. | `tools/tssave.py`, `check_plain` and the 2 commands | SE-TOOL-8, SE-TOOL-9 |
+| DEFECT-SE-19 | A negative stat of the last unit moved the end of the unit array. Thus, the editor showed and changed incorrect gold. | `tools/tsunits.py`, `unit_array`, and `tools/saveeditor/checks.py`, `stat_status` | SE-MODEL-60, SE-CHECK-5 |
 
 # Part 1: save editor
 
@@ -109,13 +113,15 @@ The requirements come from the code, the docstrings, and the README of the save 
 - **REQ-SE-43**: A unit array that `tsunits` cannot read gives `ParseError`, not `SystemExit`. The slot list, "Add unit from another save", and Compare then continue.
 - **REQ-SE-44**: If the slot is not the file that was opened, `write_slot` shows the 2 saves and asks before the write. The replaced save goes into a pinned backup. If the slot changes after the question, `write` replaces nothing.
 - **REQ-SE-45**: `write_slot` writes only to slot files. No function writes into the backup folder. From a folder that is not a `SaveGames` folder of the game, a backup has only the `.sav` files.
-- **REQ-SE-46**: A damaged manifest does not stop `list_backups`, `backup`, or `prune`. `prune` does not delete that backup. A stopped `backup` leaves no cut `manifest.json`.
+- **REQ-SE-46**: A damaged manifest does not stop `list_backups`, `backup`, or `prune`. `prune` does not delete that backup. A stopped `backup` leaves no folder.
 - **REQ-SE-47**: `tasklist_running` gives `False` only for a correct process list without the game.
 - **REQ-SE-48**: `add_learned` accepts only ids that the learned list can give back. Learn with an empty box does nothing.
 - **REQ-SE-49**: An item that is not in the tables of the category is Dangerous, unless the category has it. A new category clears the box.
 - **REQ-SE-50**: `compare` gives a row for each difference in the squad, party state, dialogue choices, story chart, and each shop row. If only other bytes of `s1` are different, it gives 1 `Raw` row.
-- **REQ-SE-51**: A command of `tsunits` or `tsshop` that writes a save does not accept an input as its output. The output changes only after the checks. `set_level` accepts 1 to 99.
+- **REQ-SE-51**: A command of `tssave`, `tsunits`, or `tsshop` that writes a file does not accept an input as its output. The output changes only after the checks. `set_level` accepts 1 to 99. `tssave encrypt` accepts only a full plaintext of the same kind as the template.
 - **REQ-SE-52**: `tsshop.table` gives the stock table, not the inventory. If there is no table with 20 or more rows, it stops.
+- **REQ-SE-53**: Copy to slot and Compare do not show the open slot, for each spelling of its path.
+- **REQ-SE-54**: A negative stat of a unit does not change the end of the unit array. A negative stat is Dangerous.
 
 ### Equivalence classes and boundary values
 
@@ -249,6 +255,7 @@ This table shows each test. The marker column shows what the test must have. A t
 | SE-MODEL-57 | a file with a correct checksum and a unit value that is not in the limits gives `ParseError`, not `SystemExit` (regression, DEFECT-SE-6). (`test_save_unit_values_outside_limits_raise_parse_error`) | a copy of a game save | the HP of the first unit = 10000 (written directly), encode, parse | `ParseError` with `records found` | REQ-SE-43 | saves |
 | SE-MODEL-58 | `add_learned` does not accept an id that the learned list cannot give back (regression, DEFECT-SE-11). (`test_add_learned_bad_id_raises_and_keeps_the_list`) | a synthetic unit record with 1 learned move | no text, no name after the prefix, a different prefix, a space, and 1 character more than the limit | `ValueError` with `is not a move id`, and the same bytes | REQ-SE-48 | None |
 | SE-MODEL-59 | `add_learned` accepts the longest id that the learned list can give back (boundary, correct side). (`test_add_learned_longest_id_can_be_read_back`) | a synthetic unit record with 1 learned move | the prefix and 63 characters | the list has 2 moves | REQ-SE-48 | None |
+| SE-MODEL-60 | a negative stat of the last unit does not move the end of the unit array (regression, DEFECT-SE-19). (`test_negative_stat_of_the_last_unit_keeps_the_end_of_the_array`) | a copy of a game save of each version | each int stat without a limit = -1, -2, -10, -32, 1 at a time | the same gold and the same position of the gold. `unit_info` gives the value | REQ-SE-54 | saves |
 | SE-STORY-1 | for version 0x38 and lower, the template has 5 bytes fewer (regression, template on 0x34). (`test_worldmap_location_old_version_removes_5_bytes`) | `story_data.json` | 0x34 (a middle value of the previous class) and 0x38 (its top boundary) | the full template without the bytes [-9:-4] (the bool and the byte of version 0x39) | REQ-SE-11 | None |
 | SE-STORY-2 | for version 0x39 and higher, the template is the full data from `story_data.json`. (`test_worldmap_location_new_version_is_full_template`) | `story_data.json` | 0x39 (the bottom boundary of the new class) and 0x40 (a middle value) | the full template bytes | REQ-SE-11 | None |
 | SE-STORY-3 | the location data for 0x38 and 0x39 is different only in the 5 bytes before the last int32. (`test_worldmap_location_boundary_pair_differs_by_bool_and_byte`) | `story_data.json` | 0x38 and 0x39 (the 2 sides of the boundary) | the same first bytes and the same last 4 bytes. The 0x39 data has 5 more bytes between them | REQ-SE-11 | None |
@@ -290,6 +297,9 @@ This table shows each test. The marker column shows what the test must have. A t
 | SE-TOOL-4 | `inject` gives back the initial game state when it adds the unit that was removed. (`test_inject_writes_the_missing_unit`) | a copy of a game save without its last unit | `inject` of that unit from the initial save | the `s1` bytes of the output are the bytes of the initial save | REQ-SE-51 | saves |
 | SE-TOOL-5 | `tsshop` finds the shop, not the inventory entry of the medal (regression, DEFECT-SE-15). (`test_shop_table_when_the_player_owns_the_medal`) | a copy of a game save of the version that has `ITEM_CLASSMEDAL_MIDDLE` in its medals (the test adds it if necessary) | `table`, then `refill` with `ITEM_CLASSMEDAL_MIDDLE=50` | the rows of `features.shop`. After `refill`, the shop has 50, and the medals have the initial count | REQ-SE-52 | saves |
 | SE-TOOL-6 | `table` stops when the longest run is too short to be the shop (DEFECT-SE-15). (`test_shop_table_too_short_stops`) | none | bytes with only 1 entry for `ITEM_CLASSMEDAL_MIDDLE` (an inventory entry) | `SystemExit` with `stock table not found` | REQ-SE-52 | None |
+| SE-TOOL-7 | `tssave` `decrypt` and then `encrypt` give the bytes of the save. (`test_tssave_decrypt_and_encrypt_give_the_same_save`) | a copy of a game save of each version | `decrypt`, then `encrypt` with a new output path | the same bytes. No temporary file stays | REQ-SE-51 | saves |
+| SE-TOOL-8 | `decrypt` and `encrypt` do not accept an input as the output (regression, DEFECT-SE-18). (`test_tssave_refuses_an_input_as_output`) | a copy of a game save and its plaintext | each command with an input path as the output | `SystemExit` with `is an input file`. The bytes of the 2 files do not change | REQ-SE-51 | saves |
+| SE-TOOL-9 | `encrypt` stops for a file that is not a correct plaintext (regression, DEFECT-SE-18). (`test_tssave_encrypt_stops_for_a_bad_plaintext`) | a copy of a game save, its plaintext, and an output file with previous bytes | a plaintext that is cut, too short, or empty, a save that is not decrypted, 1 byte more, a different file kind | `SystemExit` with `is not the plaintext`. The previous bytes stay. No temporary file stays | REQ-SE-51 | saves |
 | SE-SAFE-1 | backup makes a copy of each file of the save folder and writes a manifest with the SHA-256 of each. (`test_backup_copies_every_file_with_manifest`) | a save folder with 2 files | `backup(folder, 'reason')` | a folder with the 2 files (same bytes) and `manifest.json` with the cause and the hashes | REQ-SE-15 | None |
 | SE-SAFE-2 | 2 backups in the same second go to 2 different folders. (`test_backup_twice_in_same_second_gives_2_folders`) | an empty backup folder | 2 calls of backup, one directly after the other | 2 different paths, and `list_backups` lists 2 | REQ-SE-15 | None |
 | SE-SAFE-3 | a pinned backup has `'-pin'` in its name, and `list_backups` marks it pinned. (`test_backup_pinned_name_and_flag`) | none | `backup(folder, 'manual', pin=True)` | the name ends with `'-pin'` (or `'-pin_<n>'`), pinned `True` | REQ-SE-15 | None |
@@ -318,7 +328,7 @@ This table shows each test. The marker column shows what the test must have. A t
 | SE-SAFE-26 | a path in a folder that `find_save_dirs` gives is a game save location. (`test_is_game_save_location_inside_found_save_dir`) | `find_save_dirs` is a stub that gives `tmp_path`/saves | `tmp_path`/saves/sub/copy.sav | `True` | REQ-SE-21 | None |
 | SE-SAFE-27 | when the backup gives an error, `write` removes its temp file (regression, DEFECT-SE-2). (`test_write_backup_failure_removes_temp`) | The game is closed. `model.Save` is a stub. `backup` is a stub that gives `OSError` | `write(fake save, SaveData_2)` | `OSError`, the initial bytes, no `.tsmod_tmp` file, the unlock off | REQ-SE-31 | None |
 | SE-SAFE-28 | a hash after the replace that does not agree gives `IOError`. (`test_write_hash_mismatch_after_replace_raises`) | The game is closed. `model.Save` is a stub. `safety.sha256` is a stub that always gives `F` * 64 | `write(fake save, SaveData_2)` | `IOError` with `'written file does not match'`. The backup has the initial bytes. The file has the new bytes. No temp file | REQ-SE-31 | None |
-| SE-SAFE-29 | a copy that does not agree with its source gives `IOError`. (`test_backup_copy_mismatch_raises`) | `shutil.copy2` is a stub that writes other bytes | `backup(folder, 'reason')` | `IOError`. The save folder does not change. A backup folder with no manifest stays (current behavior). `list_backups` does not show it | REQ-SE-32 | None |
+| SE-SAFE-29 | a copy that does not agree with its source gives `IOError`. (`test_backup_copy_mismatch_raises`) | `shutil.copy2` is a stub that writes other bytes | `backup(folder, 'reason')` | `IOError`. The save folder does not change. The backup folder is empty | REQ-SE-32, REQ-SE-46 | None |
 | SE-SAFE-30 | a damaged backup file gives `IOError`, and nothing changes (regression, DEFECT-SE-3). (`test_restore_damaged_backup_raises_and_changes_nothing`) | The game is closed. 1 backup, then its copy of `SaveData_2` gets other bytes. The unlock is on | `restore(backup, SaveData_2, folder)` | `IOError`, the initial bytes, no new backup, no temp file, the unlock off | REQ-SE-30 | None |
 | SE-SAFE-31 | a manifest with no hash for the file gives `IOError`, and nothing changes (regression, DEFECT-SE-3). (`test_restore_without_manifest_hash_raises_and_changes_nothing`) | The game is closed. 1 backup. The manifest has no entry for the file. Or, there is no manifest. Or, the manifest is not JSON. | `restore(backup, SaveData_2, folder)` | `IOError` with `'has no hash'`, the initial bytes, no new backup, the unlock off | REQ-SE-30 | None |
 | SE-SAFE-32 | a file that is not in the backup gives `FileNotFoundError`. (`test_restore_missing_backup_file_raises_file_not_found`) | The game is closed. 1 backup without `missing.sav`. The unlock is on | `restore(backup, 'missing.sav', folder)` | `FileNotFoundError`, 1 backup, no new file, the unlock off | REQ-SE-30 | None |
@@ -332,13 +342,15 @@ This table shows each test. The marker column shows what the test must have. A t
 | SE-SAFE-40 | `write` and `restore` into a backup give `PermissionError` (regression, DEFECT-SE-8). (`test_write_and_restore_never_change_a_backup`) | the game is closed, 2 backups with different bytes | `write` and `restore` into a backup | `PermissionError`, the same bytes in that backup, and no more backups | REQ-SE-45 | None |
 | SE-SAFE-41 | from a folder that is not a `SaveGames` folder, `backup` copies only the `.sav` files (DEFECT-SE-8). (`test_backup_of_other_folder_takes_only_saves`) | `find_save_dirs` gives no folder. A `Downloads` folder with a save, a `.SAV`, and a movie | `backup(Downloads)` | only the 2 saves are in the backup and in its manifest | REQ-SE-45 | None |
 | SE-SAFE-42 | a damaged `manifest.json` does not stop `list_backups`, `backup`, or `prune` (DEFECT-SE-9). (`test_damaged_manifest_does_not_stop_the_editor`) | `KEEP_BACKUPS = 1`, 1 backup with a manifest that is empty, cut, full of NUL bytes, not an object, or not text | `list_backups`, then 2 more backups | the list shows it as damaged. After the 2 backups, the damaged backup and the newest backup stay | REQ-SE-46 | None |
-| SE-SAFE-43 | if the write of the manifest stops, there is no `manifest.json` that is cut (DEFECT-SE-9). (`test_backup_stopped_during_the_manifest_leaves_no_manifest`) | `json.dump` is a stub that writes a part of the text, then gives `OSError` (the disk is full) | `backup` | `OSError`, no `manifest.json` in the new folder, and `list_backups` gives [] | REQ-SE-46 | None |
+| SE-SAFE-43 | if the write of the manifest stops, there is no backup with a manifest that is cut (DEFECT-SE-9). (`test_backup_stopped_during_the_manifest_leaves_no_folder`) | `json.dump` is a stub that writes a part of the text, then gives `OSError` (the disk is full) | `backup` | `OSError`, no new folder in the backup folder, and `list_backups` gives [] | REQ-SE-46 | None |
 | SE-SAFE-44 | `tasklist_running` gives `False` only for a correct list without the game (DEFECT-SE-10). (`test_tasklist_running_needs_a_correct_list`) | none (the test runs on all systems) | an exit code and an output of `tasklist` | `True` for the game, an error code, an empty output, no output, and an output without process rows | REQ-SE-47 | None |
+| SE-SAFE-45 | if a copy stops, `backup` removes its new folder. The other backups stay (regression, DEFECT-SE-16). (`test_backup_stopped_during_the_copies_leaves_no_folder`) | 1 good backup. The copy of `SaveData_2` is a stub that gives `OSError` | `backup`, 3 times | `OSError` each time. Only the good backup is in the backup folder | REQ-SE-46 | None |
+| SE-SAFE-46 | `other_slots` gives all slots but the open one, for each spelling of its path (DEFECT-SE-17). (`test_other_slots_does_not_give_the_open_slot`) | a save folder with `SaveData_2` | the path of that file: the same text, with `./`, and through a link. A file in a different folder | all slot files without `SaveData_2`. For the file in the different folder, all slot files | REQ-SE-53 | None |
 | SE-CHECK-1 | `gold_status` gives Dangerous below 0, Safe from 0 to 9,999,999, and Risky above. (`test_gold_status_boundaries`) | none | -1, 0, 5000, 9999999, 10000000, 2^31-1 | The status in the table. A message for each status that is not Safe | REQ-SE-22 | None |
 | SE-CHECK-2 | `level_status`: Dangerous not in 1-99, Risky from 51 to 99 (above the cap 50), else Safe. (`test_level_status_boundaries`) | `LEVEL_CAP` is 50 | 0, 1, 25, 50, 51, 99, 100 | the status in the table | REQ-SE-22 | None |
 | SE-CHECK-3 | `exp_status`: Safe from 0 to 99, Dangerous not in. (`test_exp_status_boundaries`) | none | -1, 0, 50, 99, 100 | the status in the table | REQ-SE-22 | None |
 | SE-CHECK-4 | `count_status`: Dangerous below 0, Safe from 0 to 99, Risky above 99. (`test_count_status_boundaries`) | none | -1, 0, 99, 100 | the status in the table | REQ-SE-22 | None |
-| SE-CHECK-5 | `stat_status`: Dangerous not in the record limits of hp and move, else Risky. Level is Safe. (`test_stat_status_record_limits`) | `RECORD_LIMITS` `hp` 1-9999, `move_x100` 100-1500 | The 2 sides of each limit. A stat without a limit, no value, and level | the status in the table | REQ-SE-22 | None |
+| SE-CHECK-5 | `stat_status`: Dangerous not in the record limits of hp and move and below 0, else Risky. Level is Safe (regression, DEFECT-SE-19). (`test_stat_status_record_limits`) | `RECORD_LIMITS` `hp` 1-9999, `move_x100` 100-1500 | The 2 sides of each limit. A stat without a limit (above 0, 0, and below 0), no value, and level | the status in the table | REQ-SE-22 | None |
 | SE-CHECK-6 | `flag_status`: Risky for 0 and 1, Dangerous for the other values. (`test_flag_status_values`) | none | -1, 0, 1, 2 | the status in the table | REQ-SE-22 | None |
 | SE-CHECK-7 | worst gives the most dangerous status, and Safe for an empty list. (`test_worst_gives_most_severe`) | none | an empty list, 1 item, 2 items, 3 items in mixed order | Safe, Safe, Risky, Dangerous | REQ-SE-23 | None |
 | SE-CHECK-8 | worst accepts an iterator (it makes a list first). (`test_worst_accepts_generator`) | none | a generator of Risky and Safe | Risky | REQ-SE-23 | None |
@@ -371,6 +383,7 @@ This table shows each test. The marker column shows what the test must have. A t
 | SE-APP-16 | a slot with a unit value that is not in the limits does not stop the editor (DEFECT-SE-6). (`test_slot_that_does_not_parse_stays_in_the_list`) | a game save open. A second slot with a correct checksum and HP 10000 | `refresh_slots`, "Add unit from another save", and "Compare" with that file | the list shows the slot with `cannot read`. The 2 other actions show an error. The open save stays | REQ-SE-43 | saves, Tk |
 | SE-APP-17 | Learn with an empty box changes nothing (DEFECT-SE-11). (`test_learn_with_empty_box_does_nothing`) | a game save open, 1 unit selected, no text in the box | `learn` | no dialog, the save is not dirty | REQ-SE-48 | saves, Tk |
 | SE-APP-18 | an item of another category is Dangerous, and a new category clears the box (DEFECT-SE-12). (`test_add_item_of_other_category`) | a game save open, fake tables with 1 medal and 1 material, the category Class medals, and the answer No | `add_item` with the material. Then `switch_items` | 1 question, the save is not dirty, and the box is empty | REQ-SE-49 | saves, Tk |
+| SE-APP-19 | Copy to slot and Compare do not show the open slot, also if its path has a different spelling (regression, DEFECT-SE-17). (`test_slot_lists_do_not_show_the_open_slot`) | a slot opened with a path that has `./`. A stub records the lists | `copy_to_slot` and `compare_with('slot')`, no selection | no list has the name of the open slot. The list of Copy to slot has the 9 other slots | REQ-SE-53 | saves, Tk |
 
 ### Traceability matrix
 
@@ -423,23 +436,26 @@ This table shows the tests for each requirement.
 | REQ-SE-43 | SE-MODEL-57, SE-APP-16 |
 | REQ-SE-44 | SE-SAFE-35, SE-SAFE-36, SE-SAFE-37, SE-SAFE-38, SE-APP-13, SE-APP-14 |
 | REQ-SE-45 | SE-SAFE-39, SE-SAFE-40, SE-SAFE-41, SE-APP-15 |
-| REQ-SE-46 | SE-SAFE-42, SE-SAFE-43 |
+| REQ-SE-46 | SE-SAFE-29, SE-SAFE-42, SE-SAFE-43, SE-SAFE-45 |
 | REQ-SE-47 | SE-SAFE-44 |
 | REQ-SE-48 | SE-MODEL-58, SE-MODEL-59, SE-APP-17 |
 | REQ-SE-49 | SE-CHECK-19, SE-APP-18 |
 | REQ-SE-50 | SE-FEAT-1, SE-FEAT-2, SE-FEAT-3, SE-FEAT-4, SE-FEAT-5, SE-FEAT-6 |
-| REQ-SE-51 | SE-TOOL-1, SE-TOOL-2, SE-TOOL-3, SE-TOOL-4 |
+| REQ-SE-51 | SE-TOOL-1, SE-TOOL-2, SE-TOOL-3, SE-TOOL-4, SE-TOOL-7, SE-TOOL-8, SE-TOOL-9 |
 | REQ-SE-52 | SE-TOOL-5, SE-TOOL-6 |
+| REQ-SE-53 | SE-SAFE-46, SE-APP-19 |
+| REQ-SE-54 | SE-MODEL-60, SE-CHECK-5 |
 
 # Part 2: Lua hooks
 
 ### Lua hooks: stub-based unit tests
 
-These tests examine the Lua hooks of 3 mods:
+These tests examine the Lua hooks of 4 mods:
 
 - `mods/dragan_trap/src/battlebase_append.lua` (Blasting Charge and Sticky Charge)
 - `mods/landroi_heroic_end/src/battlebase_append.lua` (Heroic End)
 - `mods/d_hooks/src/battlebase_append.lua` (the side of the units that Puppet Master and Pull Strings summon)
+- `mods/b2_hooks/src/battlebase_append.lua` (only Winter's Touch)
 
 The tests use a stub game environment (`tests/lua/stubs.lua`). Each test gets a new environment and a new copy of the mod. Thus, no test changes the result of a different test, and the sequence of the tests is not important. Each Lua test runs in a different Lua process. Pytest runs each Lua test as 1 pytest test (`tests/lua/test_lua_hooks.py`).
 
@@ -475,6 +491,7 @@ The requirements come from the code comments and from the `note` of each `mod.js
 - REQ-LUA-26: A unit that appears in the Puppet Master action of Idore, or in an action of the Hierophant of the player, goes to team A. The puppets of an enemy Hierophant stay in team B.
 - REQ-LUA-27: The hook uses its list of units only for the action of the unit that started it. A Quietus of the Hierophant does not move new enemies to team A.
 - REQ-LUA-28: After a resumed battle, the Lua state is new. The hook knows the Hierophant of the player from team A and the unit ID `UNIT_MASTER_CH_N201P`. An error in this read does not go to the game.
+- REQ-LUA-29: Winter's Touch makes water and ice on the 13 squares at a distance of 0 to 2 from Plinius (`UNIT_MASTER_CH_M103`, the unit name or the unit ID). It does nothing at the end of an action of a different unit. An error in the read of the unit ID does not go to the game.
 
 #### Equivalence classes and boundary values
 
@@ -588,11 +605,18 @@ This table gives each test. "Pre" is the precondition. The initial `CheckTrapAnd
 | LUA-PM-6 | Enemy Hierophant | 2 enemies, IDs `N201_2` and `N201P` | A move of each, a unit appears | New units stay in team B | 26 |
 | LUA-PM-7 | Different unit in team A | 1 ally | A move, an enemy appears | Enemy stays in team B | 26 |
 | LUA-PM-8 | Error in the team read | Hierophant in team A | `GetTeamId` gives an error | 15 and 7, no error to the game | 28 |
+| LUA-PM-9 | Second summon with the same unit name | The first Hierophant fell and is not in the unit list | Puppet Master, a new unit with the same name appears | New unit in team A (regression, DEFECT-LUA-4) | 26 |
+| LUA-PM-10 | Unit in team A that is new in the list | Hierophant in team A, not in the list at the start of the action | Puppet Master, the Hierophant is in the list again | No second call of `ChangeUnitFriendlyType` | 26 |
+| LUA-WT-1 | Winter's Touch | Plinius at (5, 5) | The end of Winter's Touch | 13 squares with water and ice, 7 | 2, 29 |
+| LUA-WT-2 | Different unit | 1 enemy, the game keeps the move of Plinius | The end of an action of the enemy | No water, no ice, 7 (regression, DEFECT-LUA-5) | 29 |
+| LUA-WT-3 | Different unit name for Plinius | A unit with the unit ID of Plinius | The end of Winter's Touch | 13 squares with ice | 29 |
+| LUA-WT-4 | Error in the read of the unit ID | 1 enemy, `GetUnitGopId` gives an error | The end of an action of the enemy | No ice, 7 | 29 |
 | LUA-SYN-1 to LUA-SYN-75 | Syntax check | `luac5.1` next to `lua5.1`, or `luac5.1` on the PATH | `luac5.1 -p` on 1 file | Exit code 0 | 24 |
 | `test_case_ids_match_runner[dragan]` | Test IDs of `test_dragan.lua` | Lua 5.1 | `runner.lua test_dragan.lua list` | Equal to the `CASE_RE` IDs, same sequence, no duplicate | 25 |
 | `test_case_ids_match_runner[heroic_end]` | Test IDs of `test_heroic_end.lua` | Lua 5.1 | `runner.lua test_heroic_end.lua list` | Equal to the `CASE_RE` IDs, same sequence, no duplicate | 25 |
 | `test_case_ids_match_runner[puppet_master]` | Test IDs of `test_puppet_master.lua` | Lua 5.1 | `runner.lua test_puppet_master.lua list` | Equal to the `CASE_RE` IDs, same sequence, no duplicate | 25 |
-| `test_mutant_text_occurs_once[mutant-<case>-<n>]` | The mutation text occurs 1 time (1 test for each mutant, 17 tests) | No Lua is necessary | The mod file, with CRLF changed to LF | Count is 1 | 25 |
+| `test_case_ids_match_runner[winters_touch]` | Test IDs of `test_winters_touch.lua` | Lua 5.1 | `runner.lua test_winters_touch.lua list` | Equal to the `CASE_RE` IDs, same sequence, no duplicate | 25 |
+| `test_mutant_text_occurs_once[mutant-<case>-<n>]` | The mutation text occurs 1 time (1 test for each mutant, 21 tests) | No Lua is necessary | The mod file, with CRLF changed to LF | Count is 1 | 25 |
 
 #### Traceability matrix
 
@@ -624,10 +648,11 @@ This matrix gives the tests for each requirement. Each requirement has a minimum
 | REQ-LUA-22 | HE-21, HE-22 |
 | REQ-LUA-23 | DT-41, DT-42, DT-43, HE-23, HE-24 |
 | REQ-LUA-24 | SYN-1 to SYN-75 |
-| REQ-LUA-25 | `test_case_ids_match_runner[dragan]`, `test_case_ids_match_runner[heroic_end]`, `test_case_ids_match_runner[puppet_master]`, `test_mutant_text_occurs_once` |
-| REQ-LUA-26 | PM-1, PM-2, PM-4, PM-6, PM-7 |
+| REQ-LUA-25 | `test_case_ids_match_runner[dragan]`, `test_case_ids_match_runner[heroic_end]`, `test_case_ids_match_runner[puppet_master]`, `test_case_ids_match_runner[winters_touch]`, `test_mutant_text_occurs_once` |
+| REQ-LUA-26 | PM-1, PM-2, PM-4, PM-6, PM-7, PM-9, PM-10 |
 | REQ-LUA-27 | PM-3, PM-4 |
 | REQ-LUA-28 | PM-5, PM-8 |
+| REQ-LUA-29 | WT-1, WT-2, WT-3, WT-4 |
 
 #### Mutation check
 
@@ -652,6 +677,10 @@ The mutation tests copy the mod file to a temporary folder and change 1 part. Ea
 | LUA-PM-3 | The DEFECT-LUA-2 repair is removed: the hook does not compare the unit |
 | LUA-PM-5 | The DEFECT-LUA-3 repair is removed: the hook does not read the team and the unit ID |
 | LUA-PM-6 | The hook reads only the unit ID, not the team |
+| LUA-PM-9 | The DEFECT-LUA-4 repair is removed: the hook does not read the team of a unit name from before |
+| LUA-PM-10 | The hook does not use its list of moved units |
+| LUA-WT-2 | The DEFECT-LUA-5 repair is removed: the hook does not examine the unit |
+| LUA-WT-3 | The hook reads only the unit name, not the unit ID |
 
 #### Defects
 
@@ -663,7 +692,11 @@ DEFECT-LUA-2 was in `mods/d_hooks/src/battlebase_append.lua`. When the summoned 
 
 DEFECT-LUA-3 was in the same file. After a resumed battle, the hook did not know the Hierophant of the player, and her puppets were enemies. The repair reads the team and the unit ID (REQ-LUA-28).
 
-The repairs of DEFECT-LUA-2 and DEFECT-LUA-3 have only stub tests. No test in the game shows them (review, 2026-12-31).
+DEFECT-LUA-4 was in the same file. When a new summon had the unit name of a summon that fell before in the same battle, it stayed an enemy. The repair reads the team of a unit with such a name (REQ-LUA-26). It is not known if the game uses a name again.
+
+DEFECT-LUA-5 was in `mods/b2_hooks/src/battlebase_append.lua`. Winter's Touch did not examine the unit. If the game kept the move of Plinius until the action of a different unit, the ground around that unit froze. The repair reads the unit name and the unit ID (REQ-LUA-29). It is not known if this condition occurs in the game.
+
+The repairs of DEFECT-LUA-2 to DEFECT-LUA-5 have only stub tests. No test in the game shows them (review, 2026-12-31).
 
 # Part 3: build tools
 
@@ -679,6 +712,6 @@ The tests in `tests/tools/test_build_tools.py` examine the tools that build the 
 | `tools/make_release.py` | The tool does not remove backups that the editor made in the release folder. It makes no release without a pak. | BT-12, BT-13, BT-14 |
 | `mods/npc_prohibit/make_mod.py` | Without the decompiled scripts, the generator writes nothing. | BT-15, BT-16 |
 | `tools/gen_recruit.py` | Each target of a tree ability is in a table or in the spec. | BT-17, BT-18 |
-| `mods/cut_battles/maps/*.py` | An error of UAssetGUI stops the script. An old level is not a success. (`tools/make_trap_bomb.py` has the same repair, but no test: it reads files of the game.) | BT-19, BT-20 |
+| `mods/cut_battles/maps/*.py` | An error of UAssetGUI stops the script. An old level is not a success. If `UAssetGUI.exe` is not there, no file changes. (`tools/make_trap_bomb.py` has the same repairs. BT-26 examines only the last one, because the tool reads files of the game.) | BT-19, BT-20, BT-24, BT-25, BT-26 |
 | `tools/paths.py` | The tools find the saves if Windows keeps Documents in a different folder. | BT-21, BT-22 |
 | `tools/wbmap.py` | A block that the tool cannot read does not stop the grid. | BT-23 |

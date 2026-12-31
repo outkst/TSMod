@@ -1,8 +1,10 @@
-"""Tests of the command-line save tools: `tssave.checked_out`, `tsshop`, and `tsunits`.
+"""Tests of the command-line save tools: `tssave`, `tsshop`, and `tsunits`.
 
 Test IDs: SE-TOOL-<n>. The tests use copies of game saves in `tmp_path`.
 """
 import os
+import runpy
+import sys
 
 import pytest
 
@@ -136,3 +138,68 @@ def test_shop_table_too_short_stops():
     s1 = bytes(64) + model.fstring('ITEM_CLASSMEDAL_MIDDLE') + b'\x05\0\0\0' + bytes(64)
     with pytest.raises(SystemExit, match='stock table not found'):
         tsshop.table(s1)
+
+
+# ------------------------------------------------------------------------------------------------ `tssave`
+def _tssave(monkeypatch, *args):
+    """Runs `python tssave.py <args>`."""
+    monkeypatch.setattr(sys, 'argv', ['tssave.py', *map(str, args)])
+    runpy.run_path(tssave.__file__, run_name='__main__')
+
+
+@pytest.mark.saves
+@pytest.mark.parametrize('version', [0x34, 0x39])
+def test_tssave_decrypt_and_encrypt_give_the_same_save(save_of_version, tmp_path, monkeypatch, version):
+    """SE-TOOL-7: `decrypt` and then `encrypt` give the bytes of the save.
+
+    Preconditions: a copy of a game save of the version. Input: `decrypt`, then `encrypt` with a new output path.
+    Result: the same bytes. No temporary file stays.
+    """
+    src, plain, out = save_of_version(version), tmp_path / 'plain.bin', tmp_path / 'out.sav'
+    _tssave(monkeypatch, 'decrypt', src, plain)
+    _tssave(monkeypatch, 'encrypt', src, plain, out)
+    with open(src, 'rb') as f:
+        assert out.read_bytes() == f.read()
+    assert sorted(f for f in os.listdir(tmp_path) if os.path.isfile(tmp_path / f)) == ['out.sav', 'plain.bin']
+
+
+@pytest.mark.saves
+@pytest.mark.parametrize('command', ['decrypt', 'encrypt template', 'encrypt plain'])
+def test_tssave_refuses_an_input_as_output(any_save, tmp_path, monkeypatch, command):
+    """SE-TOOL-8: `decrypt` and `encrypt` do not accept an input as the output (regression, DEFECT-SE-18).
+
+    Preconditions: a copy of a game save and its plaintext. Input: each command with an input path as the output.
+    Result: `SystemExit` with `is an input file`, and the bytes of the 2 files do not change.
+    """
+    plain = tmp_path / 'plain.bin'
+    _tssave(monkeypatch, 'decrypt', any_save, plain)
+    before = [open(p, 'rb').read() for p in (any_save, plain)]
+    args = {'decrypt': ('decrypt', any_save, any_save), 'encrypt template': ('encrypt', any_save, plain, any_save),
+            'encrypt plain': ('encrypt', any_save, plain, plain)}[command]
+    with pytest.raises(SystemExit, match='is an input file'):
+        _tssave(monkeypatch, *args)
+    assert [open(p, 'rb').read() for p in (any_save, plain)] == before
+
+
+@pytest.mark.saves
+@pytest.mark.parametrize('bad', ['cut', 'short', 'empty', 'a save', '1 byte more', 'other kind'])
+def test_tssave_encrypt_stops_for_a_bad_plaintext(any_save, tmp_path, monkeypatch, bad):
+    """SE-TOOL-9: `encrypt` stops for a file that is not a correct plaintext (regression, DEFECT-SE-18).
+
+    Preconditions: a copy of a game save, its plaintext, and an output file with previous bytes. Input: a plaintext that
+    is cut, too short, or empty, a save that is not decrypted, 1 byte more, and a different file kind.
+    Result: `SystemExit` with `is not the plaintext`. The previous bytes stay. No temporary file stays.
+    """
+    plain, out = tmp_path / 'plain.bin', tmp_path / 'out.sav'
+    _tssave(monkeypatch, 'decrypt', any_save, plain)
+    data = plain.read_bytes()
+    with open(any_save, 'rb') as f:
+        save = f.read()
+    plain.write_bytes({'cut': data[:200000], 'short': data[:30], 'empty': b'', 'a save': save,
+                       '1 byte more': data[:-20] + b'x' + data[-20:],
+                       'other kind': data[:8] + b'\0' + data[9:]}[bad])
+    out.write_bytes(b'previous')
+    with pytest.raises(SystemExit, match='is not the plaintext'):
+        _tssave(monkeypatch, 'encrypt', any_save, plain, out)
+    assert out.read_bytes() == b'previous'
+    assert not os.path.exists(str(out) + '.tsmod_tmp')

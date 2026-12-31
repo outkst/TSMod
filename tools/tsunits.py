@@ -46,11 +46,11 @@ def unit_array(s1):
     if count != len(starts):
         raise SystemExit(f'count {count} != records found {len(starts)}; layout not as expected')
     # array end = start of the world tail: FString (leader name) followed by gold. Last record is
-    # bounded by the next negative-length (UTF-16) FString after it.
+    # bounded by the next negative-length (UTF-16) FString after its stat block (a negative stat looks like one).
     last = starts[-1][0]
     m = re.compile(rb'[\xc0-\xff]\xff\xff\xff', re.S)
     end = None
-    for k in m.finditer(s1, last + 100):
+    for k in m.finditer(s1, last + 84 + 64):
         n = struct.unpack_from('<i', s1, k.start())[0]
         if -32 <= n <= -2 and s1[k.start() + 4 - 2 * n - 2:k.start() + 4 - 2 * n] == b'\x00\x00':
             end = k.start(); break

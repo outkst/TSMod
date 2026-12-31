@@ -7,7 +7,7 @@ import os, re
 import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, simpledialog
 
-from saveeditor import model, checks, story, features as F, recruit_tools as R
+from saveeditor import model, checks, story, safety, features as F, recruit_tools as R
 from saveeditor.checks import SAFE, RISKY, DANGER
 
 APP = 'TSMod Save Editor'
@@ -402,7 +402,7 @@ class MoreTabs:
         path = None
         if kind == 'slot':
             d = self.dir_var.get()
-            files = [fn for fn in model.SLOT_FILES if os.path.exists(os.path.join(d, fn)) and os.path.join(d, fn) != self.path]
+            files = [fn for fn in safety.other_slots(d, self.path) if os.path.exists(os.path.join(d, fn))]
             pick = self.pick('Compare with which slot?', [model.SLOT_FILES[f] for f in files])
             if pick is not None: path = os.path.join(d, files[pick])
         elif kind == 'backup':

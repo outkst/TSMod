@@ -11,6 +11,7 @@
 -- unit, and the action of a different unit drops it: else that action moves new enemies to the player team.
 -- TSMOD_D_FLIPPED is empty after a resumed battle (the Lua state is new). So her unit id on team 0 also counts: only
 -- Puppet Master summons UNIT_MASTER_CH_N201P (mod.json) [untested in game].
+-- A new unit with the name of a fallen summon is moved too: if the game uses a name again is not known [untested in game].
 local TSMOD_D_PUPPET = "BATTLE_ABILITY_PUPPET_SUMMON_N206P"
 local TSMOD_D_HIEROPHANT = "UNIT_MASTER_CH_N201P"
 TSMOD_D_FLIPPED = {}          -- unit name -> true, for summons now on the player team this battle
@@ -63,7 +64,7 @@ local function tsmod_d_flip_new(activeUnit)
   tsmod_d_before = nil
   if before == nil or activeUnit ~= tsmod_d_before_unit then return end
   for u, _ in pairs(tsmod_d_snapshot()) do
-    if before[u] == nil and TSMOD_D_FLIPPED[u] == nil then
+    if before[u] == nil and (TSMOD_D_FLIPPED[u] == nil or GetTeamId(u) ~= ETeamIdTEAM_A) then
       local t0 = GetTeamId(u)
       ChangeUnitFriendlyType(u, true)
       local t1 = GetTeamId(u)

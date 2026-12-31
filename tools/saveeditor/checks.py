@@ -52,6 +52,7 @@ def stat_status(stat, v=None):
     lim = RECORD_LIMITS.get(stat)
     if lim and v is not None and not lim[0] <= v <= lim[1]:
         return DANGER, f'outside {lim[0]}-{lim[1]}: the unit-record check fails'
+    if v is not None and v < 0: return DANGER, 'negative value'
     return RISKY, 'the game recomputes stats from the growth table on level-up and battle entry'
 
 

@@ -118,6 +118,8 @@ local function tsmod_make_env(w)
     end
   end)
   def("StartFire", function() end)
+  def("StartPuddle", function() end)
+  def("StartFreeze", function() end)
   def("SpawnEffectMapGridCoord", function() end)
   def("AddBuffDebuffToUnit", function() end)
   def("RequestUpdatePlayerInfo", function() end)

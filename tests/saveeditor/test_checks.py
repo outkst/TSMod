@@ -71,15 +71,17 @@ def test_count_status_boundaries(count, status):
 @pytest.mark.parametrize('stat, value, status', [
     ('hp', 0, DANGER), ('hp', 1, RISKY), ('hp', 9999, RISKY), ('hp', 10000, DANGER),
     ('move_x100', 99, DANGER), ('move_x100', 100, RISKY), ('move_x100', 1500, RISKY), ('move_x100', 1501, DANGER),
-    ('attack', 10 ** 6, RISKY),      # no record limit for this stat
+    ('str', 10 ** 6, RISKY),         # no record limit for this stat
+    ('str', 0, RISKY), ('str', -1, DANGER), ('speed_f', -0.5, DANGER),
     ('hp', None, RISKY),             # no value given
     ('level', 500, SAFE),            # level has a different check (`level_status`)
 ])
 def test_stat_status_record_limits(stat, value, status):
-    """SE-CHECK-5: `stat_status`: Dangerous out of the record limits of hp and move, Risky in them. Level is Safe.
+    """SE-CHECK-5: `stat_status`: Dangerous out of the record limits of hp and move and below 0, else Risky. Level is
+    Safe (regression, DEFECT-SE-19).
 
     Preconditions: `RECORD_LIMITS` hp 1-9999, `move_x100` 100-1500. Input: the 2 sides of each limit, a stat
-    without a limit, no value, and level. Result: the status in the table.
+    without a limit (above 0, 0, and below 0), no value, and level. Result: the status in the table.
     """
     assert checks.stat_status(stat, value)[0] == status
 

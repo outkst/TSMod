@@ -549,3 +549,33 @@ def test_add_item_of_other_category(opened, dialogs):
     assert not a.save.dirty
     a.switch_items()
     assert a.add_item_var.get() == ''
+
+
+# ------------------------------------------------------------------------------------------------ the open slot
+@pytest.mark.saves
+def test_slot_lists_do_not_show_the_open_slot(opened, monkeypatch):
+    """SE-APP-19: Copy to slot and Compare do not show the open slot, also if its path has a different spelling
+    (regression, DEFECT-SE-17).
+
+    Preconditions: a slot of the save folder opened with a path that has `./` (as "Open file..." gives a different
+    spelling on Windows). A stub records the lists. Input: `copy_to_slot` and `compare_with('slot')`, no selection.
+    Result: no list has the name of the open slot. The 9 other slots are in the list of Copy to slot.
+    """
+    a = opened
+    folder, name = os.path.split(a.path)
+    a.save = None
+    a.open_path(os.path.join(os.path.dirname(folder), '.', os.path.basename(folder), name))
+    assert a.save is not None
+    lists = []
+
+    class FakePick:
+        def __init__(self, root, title, options):
+            lists.append(options)
+            self.result = None
+    monkeypatch.setattr(app, 'PickDialog', FakePick)
+    monkeypatch.setattr(a, 'pick', lambda title, options: lists.append(options))
+    a.copy_to_slot()
+    a.compare_with('slot')
+    label = model.SLOT_FILES[name]
+    assert len(lists[0]) == 9 and len(lists) == 2
+    assert not [x for options in lists for x in options if x == label or x.startswith(label + ' ')]

@@ -125,4 +125,29 @@ case("LUA-PM-8", function(w)
   eq(w.env.CheckTrapAndSlipAfterAction("HIERO"), 7, "return value of the end")
 end)
 
+-- LUA-PM-9. Summary: a second Hierophant with the unit name of the first one goes to team A too.
+-- Pre: HIERO is in team A. Then she falls and is not in the unit list. Input: Puppet Master again, and a new unit HIERO
+-- appears in team B. Exp: HIERO is in team A.
+case("LUA-PM-9", function(w)
+  summoned(w)
+  w.units.HIERO = nil
+  begin(w, IDORE, ACTION, PUPPET)
+  unit(w, "HIERO", "B", SUMMON_ID)
+  w.env.CheckTrapAndSlipAfterAction(IDORE)
+  eq(w.units.HIERO.team, "A", "team of the second HIERO")
+end)
+
+-- LUA-PM-10. Summary: the hook does not call ChangeUnitFriendlyType again for a unit that is in team A.
+-- Pre: HIERO is in team A. Input: she is not in the unit list at the start of Puppet Master, and she is in it at the end.
+-- Exp: 1 call for HIERO in the battle (the first Puppet Master).
+case("LUA-PM-10", function(w)
+  summoned(w)
+  local hiero = w.units.HIERO
+  w.units.HIERO = nil
+  begin(w, IDORE, ACTION, PUPPET)
+  w.units.HIERO = hiero
+  w.env.CheckTrapAndSlipAfterAction(IDORE)
+  eq(#stubs.calls_of(w, "ChangeUnitFriendlyType"), 1, "calls")
+end)
+
 return T

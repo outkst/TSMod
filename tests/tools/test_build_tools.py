@@ -343,6 +343,7 @@ def test_fix_levels_write(tmp_path, monkeypatch, code, new):
     """BT-19: `write` gives the path only if UAssetGUI has the exit code 0 and wrote the files. An old level is no success."""
     fl = load_script('mods', 'cut_battles', 'maps', 'fix_levels.py')
     monkeypatch.setattr(fl, 'HERE', str(tmp_path))
+    monkeypatch.setattr(fl, 'UAG', write(tmp_path / 'UAssetGUI.exe'))
     level = tmp_path / 'out' / 'Newera' / 'Map' / 'Story' / 'd' / 'lv.umap'
     write(level, b'old'); write(level.with_suffix('.uexp'), b'old')
 
@@ -363,6 +364,7 @@ def test_fix_levels_write(tmp_path, monkeypatch, code, new):
 def test_clone_levels_uag(tmp_path, monkeypatch, name):
     """BT-20: `uag` stops if UAssetGUI fails, also when an old output file is there. With new files, it continues."""
     cl = load_script('mods', 'cut_battles', 'maps', 'clone_levels.py')
+    monkeypatch.setattr(cl, 'UAG', write(tmp_path / 'UAssetGUI.exe'))
     out = tmp_path / name
     write(out, b'old'); write(tmp_path / 'x.uexp', b'old')
     monkeypatch.setattr(cl.subprocess, 'run', lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, '', 'error'))
@@ -375,6 +377,47 @@ def test_clone_levels_uag(tmp_path, monkeypatch, name):
     monkeypatch.setattr(cl.subprocess, 'run', good)
     cl.uag('fromjson', 'in', str(out))
     assert out.read_bytes() == b'new'
+
+
+@pytest.mark.parametrize('script', ['fix_levels.py', 'clone_levels.py'])
+def test_map_scripts_without_uassetgui_keep_the_level(tmp_path, monkeypatch, script):
+    """BT-24: without `UAssetGUI.exe`, the 2 map scripts stop with a message before they change a file."""
+    m = load_script('mods', 'cut_battles', 'maps', script)
+    monkeypatch.setattr(m, 'HERE', str(tmp_path))
+    monkeypatch.setattr(m, 'UAG', str(tmp_path / 'UAssetGUI.exe'))
+    level = tmp_path / 'out' / 'Newera' / 'Map' / 'Story' / 'd' / 'lv.umap'
+    files = (level, level.with_suffix('.uexp'), tmp_path / 'out' / 'lv.json')
+    for f in files: write(f, b'old')
+    with pytest.raises(SystemExit, match='UAssetGUI.exe is not there'):
+        if script == 'fix_levels.py': m.write({}, 'lv', 'd')
+        else: m.uag('fromjson', str(files[2]), str(level))
+    assert [f.read_bytes() for f in files] == [b'old'] * 3
+
+
+@pytest.mark.parametrize('error', [subprocess.TimeoutExpired('UAssetGUI', 300), OSError('no permission')],
+                         ids=['timeout', 'no start'])
+@pytest.mark.parametrize('script', ['fix_levels.py', 'clone_levels.py'])
+def test_map_scripts_uassetgui_no_result(tmp_path, monkeypatch, script, error):
+    """BT-25: if UAssetGUI does not start or does not stop, the message tells how to get the old level back."""
+    m = load_script('mods', 'cut_battles', 'maps', script)
+    monkeypatch.setattr(m, 'HERE', str(tmp_path))
+    monkeypatch.setattr(m, 'UAG', write(tmp_path / 'UAssetGUI.exe'))
+
+    def run(cmd, **kw): raise error
+    monkeypatch.setattr(m.subprocess, 'run', run)
+    with pytest.raises(SystemExit, match='git checkout -- mods/cut_battles/maps/out') as e:
+        if script == 'fix_levels.py': m.write({}, 'lv', 'd')
+        else: m.uag('fromjson', 'in', str(tmp_path / 'lv.umap'))
+    assert str(error) in str(e.value)
+
+
+def test_make_trap_bomb_without_uassetgui(tmp_path, monkeypatch):
+    """BT-26: without `UAssetGUI.exe`, `make_trap_bomb` stops before it reads or changes a file."""
+    tb = load_script('tools', 'make_trap_bomb.py')
+    monkeypatch.setattr(tb, 'UAG', str(tmp_path / 'UAssetGUI.exe'))
+    monkeypatch.setattr(tb, 'SRC', str(tmp_path / 'not_there.json'))
+    with pytest.raises(SystemExit, match='UAssetGUI.exe is not there'):
+        tb.main()
 
 
 # ------------------------------------------------------------------------------------------------ paths, wbmap

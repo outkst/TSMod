@@ -99,6 +99,8 @@ def fix(level, folder):
 
 
 def write(d, level, folder):
+    if not os.path.isfile(UAG):            # before the old level is removed
+        raise SystemExit(f"{UAG} is not there. Nothing was changed.")
     out_json = os.path.join(HERE, "out", level + ".json")
     out_asset = os.path.join(HERE, "out", "Newera", "Map", "Story", folder, level + ".umap")
     os.makedirs(os.path.dirname(out_asset), exist_ok=True)
@@ -107,7 +109,10 @@ def write(d, level, folder):
     files = (out_asset, out_asset[:-5] + ".uexp")
     for f in files:                        # an old level must not hide an error of UAssetGUI
         if os.path.exists(f): os.remove(f)
-    r = subprocess.run([UAG, "fromjson", out_json, out_asset], env=env, capture_output=True, text=True, timeout=300)
+    try:
+        r = subprocess.run([UAG, "fromjson", out_json, out_asset], env=env, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        r = subprocess.CompletedProcess([], -1, "", str(e))
     if r.returncode or not all(os.path.exists(f) for f in files):
         raise SystemExit(f"UAssetGUI failed for {level} (exit code {r.returncode}), the level was not written "
                          f"(the old one: git checkout -- mods/cut_battles/maps/out): {(r.stdout + r.stderr).strip()[:400]}")

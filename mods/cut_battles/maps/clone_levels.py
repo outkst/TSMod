@@ -33,10 +33,15 @@ ENV = dict(os.environ, DOTNET_ROLL_FORWARD="Major")
 
 
 def uag(cmd, src, out, *args):
+    if not os.path.isfile(UAG):            # before the old file is removed
+        raise SystemExit(f"{UAG} is not there. Nothing was changed.")
     files = [out] + ([out[:-5] + ".uexp"] if out.endswith(".umap") else [])
     for f in files:                        # an old file must not hide an error of UAssetGUI
         if os.path.exists(f): os.remove(f)
-    r = subprocess.run([UAG, cmd, src, out, *args], env=ENV, capture_output=True, text=True, timeout=300)
+    try:
+        r = subprocess.run([UAG, cmd, src, out, *args], env=ENV, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        r = subprocess.CompletedProcess([], -1, "", str(e))
     if r.returncode or not all(os.path.exists(f) for f in files):
         raise SystemExit(f"UAssetGUI {cmd} failed (exit code {r.returncode}), {out} was not written "
                          f"(an old level: git checkout -- mods/cut_battles/maps/out): {(r.stdout + r.stderr).strip()[:400]}")

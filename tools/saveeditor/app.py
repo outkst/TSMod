@@ -1000,7 +1000,8 @@ class App(MoreTabs):
         """Write the open save (with any edits) into another slot of the save folder: same checks as Write."""
         if not self.save: return
         d = self.dir_var.get()
-        targets = [(fn, lab) for fn, lab in model.SLOT_FILES.items() if lab.startswith('Slot') and os.path.join(d, fn) != self.path]
+        targets = [(fn, model.SLOT_FILES[fn]) for fn in safety.other_slots(d, self.path)
+                   if model.SLOT_FILES[fn].startswith('Slot')]
         labels = [f'{lab}' + ('  (exists: will be replaced)' if os.path.exists(os.path.join(d, fn)) else '  (empty)') +
                   ('  [locked]' if self.safety.is_locked(os.path.join(d, fn)) else '') for fn, lab in targets]
         pick = PickDialog(self.root, 'Copy this save into which slot?', labels).result

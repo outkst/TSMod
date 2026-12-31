@@ -1,6 +1,11 @@
 """TRIANGLE STRATEGY (PC) save files: GVAS wrapper with a single `bulkData` byte array.
 
-  python tssave.py info <file.sav>
+  python tssave.py info    <file.sav>
+  python tssave.py summary <file.sav>
+  python tssave.py decrypt <file.sav> <out.bin>
+  python tssave.py encrypt <template.sav> <plain.bin> <out.sav>
+
+decrypt and encrypt never write over their inputs. encrypt checks the new save before it gets the output name.
 """
 import contextlib, os, struct, sys
 
@@ -149,6 +154,19 @@ def units(plain):
     return out
 
 
+def check_plain(plain, template_plain):
+    """SystemExit if `plain` is not the complete plaintext of a save of the same kind as the template: a cut or wrong file
+    would encrypt without an error into a save that nothing can read."""
+    why = ''
+    if plain[:4] != b'NWER' or len(plain) < 0x40 + 20: why = 'it does not start with NWER, or it is too short'
+    elif plain[8] != template_plain[8]: why = f'its kind is {plain[8]}, and the template has {template_plain[8]}'
+    elif plain[8] == 1:
+        try: end = sections(plain)[1]
+        except struct.error: end = None
+        if end != len(plain) - 20: why = 'its sections do not end at the end of the file, so it is cut or changed'
+    if why: raise SystemExit(f'The input is not the plaintext of a save: {why}. Nothing was written.')
+
+
 if __name__ == '__main__':
     cmd = sys.argv[1]; d = open(sys.argv[2], 'rb').read()
     if cmd == 'summary':          # tssave.py summary in.sav
@@ -165,7 +183,15 @@ if __name__ == '__main__':
         for p in props: print({k: v for k, v in p.items() if k != 'data'})
     elif cmd == 'decrypt':       # tssave.py decrypt in.sav out.bin
         plain, ok = decrypt_blob(props[0]['data'])
-        open(sys.argv[3], 'wb').write(plain); print('sha1 ok' if ok else 'SHA1 MISMATCH', len(plain))
+        with checked_out(sys.argv[3], sys.argv[2]) as tmp:
+            with open(tmp, 'wb') as f: f.write(plain)
+        print('sha1 ok' if ok else 'SHA1 MISMATCH', len(plain))
     elif cmd == 'encrypt':       # tssave.py encrypt template.sav plain.bin out.sav
         plain = open(sys.argv[3], 'rb').read()
-        open(sys.argv[4], 'wb').write(replace_blob(d, props, encrypt_blob(plain)))
+        with checked_out(sys.argv[4], sys.argv[2], sys.argv[3]) as tmp:
+            check_plain(plain, props[0]['data'])
+            with open(tmp, 'wb') as f: f.write(replace_blob(d, props, encrypt_blob(plain)))
+            # verify: the new save gives the plaintext back (without the 2 copies of its SHA-1)
+            back, ok = decrypt_blob(parse(open(tmp, 'rb').read())[1][0]['data'])
+            if not ok or back[0x20:-20] != plain[0x20:-20]:
+                raise SystemExit('The new save does not decrypt to the input. Nothing was written.')

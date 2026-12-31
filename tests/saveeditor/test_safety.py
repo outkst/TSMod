@@ -492,9 +492,8 @@ def test_backup_copy_mismatch_raises(folders, monkeypatch):
     """SE-SAFE-29: if a copy in the backup has bytes that are different from its source, `backup` gives `IOError`.
 
     Preconditions: `shutil.copy2` is a stub that writes different bytes. Input: `backup(folder, 'reason')`.
-    Result: `IOError` with `does not match`. The save folder does not change. A backup folder with the bad copy and
-    no `manifest.json` stays on the disk (as the code does at this time). `list_backups` does not show it, and
-    `prune` does not delete it.
+    Result: `IOError` with `does not match`. The save folder does not change. The folder with the bad copy does not
+    stay on the disk (DEFECT-SE-16).
     """
     saves, sf = folders
 
@@ -505,9 +504,7 @@ def test_backup_copy_mismatch_raises(folders, monkeypatch):
     with pytest.raises(IOError, match='does not match'):
         sf.backup(str(saves), 'reason')
     assert (saves / SLOT2).read_bytes() == b'slot 3 old'
-    assert sf.list_backups() == []
-    [left] = os.listdir(sf.backup_dir)
-    assert not os.path.exists(os.path.join(sf.backup_dir, left, 'manifest.json'))
+    assert os.listdir(sf.backup_dir) == []
 
 
 # ------------------------------------------------------------------------------------------------ restore failures
@@ -747,11 +744,11 @@ def test_damaged_manifest_does_not_stop_the_editor(folders, monkeypatch, content
     assert sorted(_backups(sf)) == sorted([bad, new])
 
 
-def test_backup_stopped_during_the_manifest_leaves_no_manifest(folders, monkeypatch):
-    """SE-SAFE-43: if the write of the manifest stops, there is no `manifest.json` that is cut (DEFECT-SE-9).
+def test_backup_stopped_during_the_manifest_leaves_no_folder(folders, monkeypatch):
+    """SE-SAFE-43: if the write of the manifest stops, there is no backup with a manifest that is cut (DEFECT-SE-9).
 
     Preconditions: `json.dump` is a stub that writes a part of the text, then gives `OSError` (the disk is full).
-    Input: `backup`. Result: `OSError`, no `manifest.json` in the new folder, and `list_backups` gives [].
+    Input: `backup`. Result: `OSError`, no new folder in the backup folder, and `list_backups` gives [].
     """
     saves, sf = folders
 
@@ -761,9 +758,30 @@ def test_backup_stopped_during_the_manifest_leaves_no_manifest(folders, monkeypa
     monkeypatch.setattr(safety.json, 'dump', full)
     with pytest.raises(OSError, match='disk is full'):
         sf.backup(str(saves), 'x')
-    [left] = os.listdir(sf.backup_dir)
-    assert not os.path.exists(os.path.join(sf.backup_dir, left, 'manifest.json'))
+    assert os.listdir(sf.backup_dir) == []
     assert sf.list_backups() == []
+
+
+def test_backup_stopped_during_the_copies_leaves_no_folder(folders, monkeypatch):
+    """SE-SAFE-45: if a copy stops, `backup` removes its new folder. The other backups stay (regression, DEFECT-SE-16).
+
+    Preconditions: 1 good backup. The copy of `SaveData_2` is a stub that gives `OSError` (the disk is full).
+    Input: `backup`, 3 times. Result: `OSError` each time. Only the good backup is in the backup folder.
+    """
+    saves, sf = folders
+    good = sf.backup(str(saves), 'good')
+    copy2 = safety.shutil.copy2
+
+    def full(src, dst):
+        if src.endswith('SaveData_2.sav'):
+            raise OSError('test: the disk is full')
+        return copy2(src, dst)
+    monkeypatch.setattr(safety.shutil, 'copy2', full)
+    for _ in range(3):
+        with pytest.raises(OSError, match='disk is full'):
+            sf.backup(str(saves), 'x')
+    assert os.listdir(sf.backup_dir) == [os.path.basename(good)]
+    assert [b['reason'] for b in sf.list_backups()] == ['good']
 
 
 # ------------------------------------------------------------------------------------------------ `tasklist` result
@@ -783,3 +801,27 @@ def test_tasklist_running_needs_a_correct_list(code, out, running):
     Result: `True` for the game, an error code, an empty output, no output, and an output without process rows.
     """
     assert safety.tasklist_running(code, out) is running
+
+
+# ------------------------------------------------------------------------------------------------ the open slot
+@pytest.mark.parametrize('spelling', ['same', 'dot', 'link', 'other file'])
+def test_other_slots_does_not_give_the_open_slot(tmp_path, spelling):
+    """SE-SAFE-46: `other_slots` gives all slots but the open one, for each spelling of its path (DEFECT-SE-17).
+
+    Preconditions: a save folder with `SaveData_2`. Input: the path of that file: the same text, with `./`, and through
+    a link to the folder. Then the path of a file in a different folder.
+    Result: all slot files without `SaveData_2`. For the file in the different folder, all slot files.
+    """
+    name = 'TRIANGLE_STRATEGY-SaveData_2.sav'
+    saves = tmp_path / 'SaveGames'
+    saves.mkdir()
+    (saves / name).write_bytes(b'x')
+    path = {'same': saves / name, 'dot': f'{tmp_path}{os.sep}.{os.sep}SaveGames{os.sep}{name}',
+            'link': tmp_path / 'link' / name, 'other file': tmp_path / name}[spelling]
+    if spelling == 'link':
+        try:
+            os.symlink(saves, tmp_path / 'link', target_is_directory=True)
+        except OSError:
+            pytest.skip('no permission to make a link')
+    expected = [fn for fn in model.SLOT_FILES if fn != name or spelling == 'other file']
+    assert safety.other_slots(str(saves), str(path)) == expected

@@ -71,6 +71,13 @@ def game_running(proc='/proc', force_linux=False):
     return False
 
 
+def other_slots(save_dir, path):
+    """The slot files of save_dir without the open one. realpath: "Open file..." can give the open slot with other
+    slashes or letter case on Windows, or through a link."""
+    real = lambda p: os.path.normcase(os.path.realpath(p))
+    return [fn for fn in model.SLOT_FILES if real(os.path.join(save_dir, fn)) != real(path)]
+
+
 def open_folder(path):
     """Show a folder in the desktop's file manager (Explorer, Dolphin on Steam Deck, Finder)."""
     if os.name == 'nt':
@@ -146,25 +153,31 @@ class Safety:
                 or real(path) in [real(d) for d in find_save_dirs()])
 
     def backup(self, save_dir, reason, pin=False, keep=None):
+        """Copy the save folder to a new backup folder and return its path. After an error (a full disk, for example) the
+        new folder is removed: without a manifest nothing would list or prune it."""
         stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
         dest = os.path.join(self.backup_dir, stamp + ('-pin' if pin else ''))
         n = 1
         while os.path.exists(dest): dest = f'{dest}_{n}'; n += 1
         os.makedirs(dest)
-        manifest = {'reason': reason, 'from': save_dir, 'files': {}}
-        every = self.is_save_folder(save_dir)
-        for f in sorted(os.listdir(save_dir)):
-            src = os.path.join(save_dir, f)
-            if os.path.isfile(src) and (every or f.lower().endswith('.sav')):
-                shutil.copy2(src, os.path.join(dest, f))
-                h1, h2 = sha256(src), sha256(os.path.join(dest, f))
-                if h1 != h2: raise IOError(f'backup copy of {f} does not match')
-                manifest['files'][f] = h1
-        # A temporary name first: after a full disk or a power loss there is no cut manifest.json.
-        tmp = os.path.join(dest, 'manifest.tmp')
-        with open(tmp, 'w') as f:
-            json.dump(manifest, f, indent=1); f.flush(); os.fsync(f.fileno())
-        os.replace(tmp, os.path.join(dest, 'manifest.json'))
+        try:
+            manifest = {'reason': reason, 'from': save_dir, 'files': {}}
+            every = self.is_save_folder(save_dir)
+            for f in sorted(os.listdir(save_dir)):
+                src = os.path.join(save_dir, f)
+                if os.path.isfile(src) and (every or f.lower().endswith('.sav')):
+                    shutil.copy2(src, os.path.join(dest, f))
+                    h1, h2 = sha256(src), sha256(os.path.join(dest, f))
+                    if h1 != h2: raise IOError(f'backup copy of {f} does not match')
+                    manifest['files'][f] = h1
+            # A temporary name first: after a power loss there is no cut manifest.json.
+            tmp = os.path.join(dest, 'manifest.tmp')
+            with open(tmp, 'w') as f:
+                json.dump(manifest, f, indent=1); f.flush(); os.fsync(f.fileno())
+            os.replace(tmp, os.path.join(dest, 'manifest.json'))
+        except BaseException:
+            shutil.rmtree(dest, ignore_errors=True)
+            raise
         self.prune(keep)
         return dest
 
