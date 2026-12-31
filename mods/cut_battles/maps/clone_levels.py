@@ -32,9 +32,14 @@ CLONES = {
 ENV = dict(os.environ, DOTNET_ROLL_FORWARD="Major")
 
 
-def uag(*args):
-    r = subprocess.run([UAG, *args], env=ENV, capture_output=True, text=True, timeout=300)
-    return r
+def uag(cmd, src, out, *args):
+    files = [out] + ([out[:-5] + ".uexp"] if out.endswith(".umap") else [])
+    for f in files:                        # an old file must not hide an error of UAssetGUI
+        if os.path.exists(f): os.remove(f)
+    r = subprocess.run([UAG, cmd, src, out, *args], env=ENV, capture_output=True, text=True, timeout=300)
+    if r.returncode or not all(os.path.exists(f) for f in files):
+        raise SystemExit(f"UAssetGUI {cmd} failed (exit code {r.returncode}), {out} was not written "
+                         f"(an old level: git checkout -- mods/cut_battles/maps/out): {(r.stdout + r.stderr).strip()[:400]}")
 
 
 def extract():
@@ -52,8 +57,7 @@ def clone(new, ndir, old, odir, script):
     src = os.path.join(SRC, old + ".umap")
     js = os.path.join(SRC, old + ".json")
     if not os.path.exists(js):
-        r = uag("tojson", src, js, "VER_UE4_27")
-        assert os.path.exists(js), (r.stdout, r.stderr)
+        uag("tojson", src, js, "VER_UE4_27")
     d = json.load(open(js, encoding="utf-8"))
     nm = d["NameMap"]
     ren = {f"/Game/Newera/Map/Story/{odir}/{old}": f"/Game/Newera/Map/Story/{ndir}/{new}",
@@ -87,8 +91,7 @@ def clone(new, ndir, old, odir, script):
     out = os.path.join(HERE, "out", "Newera", "Map", "Story", ndir, new + ".umap")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     json.dump(d, open(out_json, "w", encoding="utf-8"), indent=1)
-    r = uag("fromjson", out_json, out)
-    assert os.path.exists(out) and os.path.exists(out[:-5] + ".uexp"), (r.stdout, r.stderr)
+    uag("fromjson", out_json, out)
     # Read back: the written file must parse to the same JSON.
     back = out_json[:-5] + ".check.json"
     uag("tojson", out, back, "VER_UE4_27")

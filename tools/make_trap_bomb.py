@@ -143,8 +143,13 @@ def main():
     asset = os.path.join(OUTDIR, 'out', 'Environment', 'Common', 'BluePrint', NEW + '.uasset')
     os.makedirs(os.path.dirname(asset), exist_ok=True)
     env = dict(os.environ, DOTNET_ROLL_FORWARD='Major')
+    files = (asset, asset[:-7] + '.uexp')
+    for f in files:                        # an old asset must not hide an error of UAssetGUI
+        if os.path.exists(f): os.remove(f)
     r = subprocess.run([UAG, 'fromjson', out, asset], env=env, capture_output=True, text=True, timeout=300)
     print('fromjson', r.returncode, (r.stdout + r.stderr).strip()[:400], os.path.exists(asset))
+    if r.returncode or not all(os.path.exists(f) for f in files):
+        sys.exit(f'UAssetGUI failed, {asset} was not written (the old one: git checkout -- mods/dragan_trap/src/out)')
 
 
 if __name__ == '__main__':

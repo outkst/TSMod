@@ -38,6 +38,9 @@ EXTRA_PARTY = {"ms02_x02/ms02_x02_battle_02": ("QUEST_INFO_TSMOD_CUT_TOURNEY", {
 NAMES = dict(RECRUITS, **PARTY)
 
 
+MIN_SCRIPTS = 30     # a full decompiled/ folder gives 38 or more; fewer means that scripts are missing
+
+
 def scan():
     out, figures = {}, {}
     for f in glob.glob(os.path.join(STORY, "**", "*.lua"), recursive=True):
@@ -53,6 +56,9 @@ def scan():
                 out.setdefault(main, set()).add(cid)
                 if param == "BATTLE_UNITPARAM_OBJECT_TREASURE_CHEST":
                     figures.setdefault(main, set()).add(cid)
+    if len(out) < MIN_SCRIPTS:
+        raise SystemExit(f"Only {len(out)} battle scripts with a recruit found in {STORY} (expected {MIN_SCRIPTS} or more). "
+                         "Is decompiled/ complete? Nothing was written.")
     for k, v in EXTRA.items():
         out.setdefault(k, set()).update(v)
     return out, figures

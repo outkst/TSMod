@@ -11,6 +11,7 @@ Contents:
     TSMod Save Editor.sh         Linux / Steam Deck launcher
     tools/saveeditor/...         the editor (no cache, backups, __pycache__ or dev generators)
     tools/<module>.py            the tools modules it imports (found by following its imports)
+Before it replaces SaveEditor/, it stops if the editor in that folder has data of its own (save backups, unit backups).
 Writes only under release/. In the zip, the .sh and .bat launchers get the Unix mode 755 and the other files 644.
 Thus the launchers can run after an unzip on Linux and Steam Deck.
 """
@@ -49,6 +50,16 @@ BAT = '@echo off\r\nrem Starts the TSMod Save Editor (tools\\saveeditor\\TSModSa
       'call "%~dp0tools\\saveeditor\\TSModSaveEditor.bat" %*\r\n'
 SH = '#!/bin/sh\n# Starts the TSMod Save Editor (tools/saveeditor/TSModSaveEditor.sh).\n' \
      'exec sh "$(cd "$(dirname "$0")" && pwd)/tools/saveeditor/TSModSaveEditor.sh" "$@"\n'
+
+
+def editor_data_files(dst):
+    """The files that the editor in the release folder `dst` made itself, such as save backups. The cache does not count."""
+    data = os.path.join(dst, 'tools', 'saveeditor', 'editor_data')
+    out = []
+    for base, dirs, files in os.walk(data):
+        if base == data and 'cache' in dirs: dirs.remove('cache')
+        out += [os.path.join(base, f) for f in files]
+    return out
 
 
 def build_editor(dst):
@@ -94,16 +105,23 @@ def main():
     ap.add_argument('--pak'); ap.add_argument('--editor-only', action='store_true')
     a = ap.parse_args()
     OUT = os.path.join(RELEASE, f'TSMod_v{a.version}')
+    kept = editor_data_files(os.path.join(OUT, 'SaveEditor'))
+    if kept:
+        sys.exit(f'{OUT}{os.sep}SaveEditor holds {len(kept)} file(s) that the editor made there, such as save backups. '
+                 f'Nothing was changed. Move this folder to a safe place, then run this again: '
+                 f'{os.path.join(OUT, "SaveEditor", "tools", "saveeditor", "editor_data")}')
     os.makedirs(OUT, exist_ok=True)
     if not a.editor_only:
         if not a.pak or not os.path.isfile(a.pak): sys.exit('--pak <built TSMod_P.pak> is required')
         shutil.copy2(a.pak, os.path.join(OUT, 'TSMod_P.pak'))
+    elif not os.path.isfile(os.path.join(OUT, 'TSMod_P.pak')):
+        sys.exit(f'{OUT} has no TSMod_P.pak to keep. Use --pak <built TSMod_P.pak>.')
     deps = build_editor(os.path.join(OUT, 'SaveEditor'))
     if not os.path.isfile(os.path.join(OUT, 'README.txt')): sys.exit(f'{OUT}{os.sep}README.txt is missing')
     zpath = OUT + '.zip'
     zip_folder(OUT, zpath, os.path.basename(OUT))
     pak = os.path.join(OUT, 'TSMod_P.pak')
-    h = hashlib.sha256(open(pak, 'rb').read()).hexdigest().upper() if os.path.isfile(pak) else 'none'
+    h = hashlib.sha256(open(pak, 'rb').read()).hexdigest().upper()
     print(f'editor deps: {", ".join(deps)}')
     print(f'{zpath}: {os.path.getsize(zpath):,} bytes; pak SHA-256 {h}')
 

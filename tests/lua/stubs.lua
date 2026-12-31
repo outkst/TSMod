@@ -1,7 +1,7 @@
 -- Stub game environment (test doubles) for the `BattleBase` Lua hooks of TSMod.
 --
 -- Each test gets a new world from `stubs.new()`. A world has these fields:
---   `units`    `name -> {team = "A"|"B", hp, pct, dead, loc = {X, Y}|nil, sticky (status 34)}`.
+--   `units`    `name -> {team = "A"|"B", hp, pct, dead, loc = {X, Y}|nil, sticky (status 34), gop (unit id)}`.
 --   `target`   The return value of `GetAttackTargetCoordinate()`.
 --   `damage`   The return value of `GetDamageInfo()`.
 --   `returns`  The name of a game function -> its return value.
@@ -28,6 +28,8 @@ local function tsmod_fresh(w)
     DamageUnitsTrigger = 12,
     OnPreStartActiveUnitCommandSelect = 13,
     OnEndActiveUnitTurn = 14,
+    BeginPlaySequenceForBattle = 15,
+    OnActiveUnit = 16,
   }
   w.raise = {}
   w.calls = {}
@@ -85,6 +87,26 @@ local function tsmod_make_env(w)
   def("IsStatusEffectTriggered", function(u, status)
     local m = unit(u)
     return status == stubs.DELAY_DAMAGE and m ~= nil and m.sticky == true
+  end)
+  def("GetUnitNameListAllIncludeDecoyAndTurret", function()
+    local names = {}
+    for name, _ in pairs(w.units) do names[#names + 1] = name end
+    table.sort(names)
+    return names
+  end)
+  def("GetTeamId", function(u)
+    local m = unit(u)
+    return m ~= nil and m.team or nil
+  end)
+  def("GetUnitGopId", function(u)
+    local m = unit(u)
+    return m ~= nil and (m.gop or u) or nil
+  end)
+  def("GetAIType", function() return 0 end)
+  -- `true` moves the unit to team A. `false` changes nothing [tested in game, see mods/d_hooks].
+  def("ChangeUnitFriendlyType", function(u, friendly)
+    local m = unit(u)
+    if m ~= nil and friendly then m.team = "A" end
   end)
   def("GetAttackTargetCoordinate", function() return w.target end)
   def("GetDamageInfo", function() return w.damage end)

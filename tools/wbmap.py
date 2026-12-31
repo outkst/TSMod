@@ -39,7 +39,10 @@ def load_bytes(ua, ue):
 
 if __name__ == '__main__':
     cells = load(sys.argv[1])
+    bad = cells.pop('_unreadable', [])         # not a cell: names of the blocks that load_bytes could not read
+    if bad: print(f'{len(bad)} block(s) could not be read and are blank below: {", ".join(bad)}')
     marks = {tuple(map(int, a.split(','))) for a in sys.argv[2:]}
+    if not cells: sys.exit('no readable BP_BaseBlock in this file')
     mx = max(x for x, _ in cells); my = max(y for _, y in cells)
     print('    ' + ''.join(f'{x:>4}' for x in range(mx + 1)))
     for y in range(my + 1):
