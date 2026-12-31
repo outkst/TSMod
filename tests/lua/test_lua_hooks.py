@@ -1,6 +1,6 @@
 """Pytest part of the stub-based Lua tests for the `BattleBase` hooks of TSMod.
 
-Each Lua test (`LUA-DT-<n>`, `LUA-HE-<n>`) runs in a different Lua process: `lua5.1 runner.lua <file> <case>`.
+Each Lua test (`LUA-DT-<n>`, `LUA-HE-<n>`, `LUA-PM-<n>`) runs in a different Lua process: `lua5.1 runner.lua <file> <case>`.
 The syntax tests (`LUA-SYN-<n>`) run `luac5.1 -p` on each `mods/*/src/*.lua` file.
 The mutation tests copy a mod file to a temporary folder and change 1 part. Then they make sure that the result
 of the Lua test is a failure.
@@ -22,8 +22,10 @@ TIMEOUT_S = 30
 
 DRAGAN_TESTS = os.path.join(HERE, 'test_dragan.lua')
 HEROIC_TESTS = os.path.join(HERE, 'test_heroic_end.lua')
+PUPPET_TESTS = os.path.join(HERE, 'test_puppet_master.lua')
 DRAGAN_MOD = os.path.join(REPO, 'mods', 'dragan_trap', 'src', 'battlebase_append.lua')
 HEROIC_MOD = os.path.join(REPO, 'mods', 'landroi_heroic_end', 'src', 'battlebase_append.lua')
+PUPPET_MOD = os.path.join(REPO, 'mods', 'd_hooks', 'src', 'battlebase_append.lua')
 
 # Lua tests that show a defect in `mods/`. Each one gets a strict `xfail` mark.
 # DEFECT-LUA-1 (LUA-DT-35) is repaired: at this time, an error of `IsStatusEffectTriggered` counts as a check error.
@@ -61,6 +63,14 @@ MUTANTS = [
      'if u ~= TSMOD_HE_UNIT and IsBattleUnitDead', 'if IsBattleUnitDead'),
     ('LUA-HE-15', HEROIC_TESTS, HEROIC_MOD,
      'st.Hp > 0', 'st.Hp > 1'),
+    # DEFECT-LUA-2 again: the action of a different unit uses the old list of units.
+    ('LUA-PM-3', PUPPET_TESTS, PUPPET_MOD,
+     'if before == nil or activeUnit ~= tsmod_d_before_unit then', 'if before == nil then'),
+    # DEFECT-LUA-3 again: after a resumed battle, the hook does not know the Hierophant of the player.
+    ('LUA-PM-5', PUPPET_TESTS, PUPPET_MOD,
+     'return ok and ours\n', 'return false\n'),
+    ('LUA-PM-6', PUPPET_TESTS, PUPPET_MOD,
+     'GetTeamId(activeUnit) == ETeamIdTEAM_A and ', ''),
 ]
 
 # Finds only the tests that start at column 0. `test_case_ids_match_runner()` makes sure that it finds all of them.
@@ -71,7 +81,7 @@ def case_ids(test_file):
     """Reads the test IDs of a Lua test file, in the sequence of the file.
 
     Args:
-        test_file: The path of `test_dragan.lua` or `test_heroic_end.lua`.
+        test_file: The path of a Lua test file, for example `test_dragan.lua`.
 
     Returns:
         A list of test IDs, for example `['LUA-DT-1', 'LUA-DT-2']`.
@@ -83,7 +93,7 @@ def case_ids(test_file):
 def lua_params():
     """Gives 1 pytest parameter for each Lua test. A test for a defect gets a strict `xfail` mark."""
     params = []
-    for test_file in (DRAGAN_TESTS, HEROIC_TESTS):
+    for test_file in (DRAGAN_TESTS, HEROIC_TESTS, PUPPET_TESTS):
         for cid in case_ids(test_file):
             marks = []
             if cid in DEFECTS:
@@ -132,7 +142,8 @@ def test_lua_case(lua51, test_file, cid):
     assert out == 'PASS ' + cid, out
 
 
-@pytest.mark.parametrize('test_file', [DRAGAN_TESTS, HEROIC_TESTS], ids=['dragan', 'heroic_end'])
+@pytest.mark.parametrize('test_file', [DRAGAN_TESTS, HEROIC_TESTS, PUPPET_TESTS],
+                         ids=['dragan', 'heroic_end', 'puppet_master'])
 def test_case_ids_match_runner(lua51, test_file):
     """Makes sure that `CASE_RE` finds each test that the runner has, in the same sequence, and each ID 1 time."""
     proc = subprocess.run([lua51, RUNNER, test_file, 'list'], capture_output=True, text=True,

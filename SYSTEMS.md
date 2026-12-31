@@ -375,6 +375,7 @@ Nobody in the community has made a new map. thuban9 (2022) moved units and added
   - ~~Dragan's Blasting Charge uses the Aelfric Blast Crystal (`BP_ENV_co_MagicBomb`).~~ Tried; it changed nothing visible (see the correction below). Blasting Charge then got its own trap actor (`BP_ENV_co_TrapBomb_N105P`, `mods/dragan_trap`).
   - On trigger, a trap's "trigger effect" runs with the trap owner as attacker. An area there centres on the owner.
   - For the area blast, the release uses Lua: the `activationTrap` hook in `mods/dragan_trap` applies damage to each enemy near the trap.
+    - The hook keeps the trap tiles, and the units with a Sticky Charge, only in Lua memory. So after you quit and continue a battle, a trap or charge from before gives its normal damage but no area blast (trap) and no fire (both) [inferred] (review, 2026-12-31).
   - **Correction:** the ghost-unit model change did nothing visible.
     - The visible placed trap is the trap actor named by `FNameParam2` (`ActorAssetTable` → `BP_ENV_co_TrapDamage`; C++ `TrapBase`/`DamageTrap`, skeletal bear-trap mesh plus a destructible mesh). It persists with save data and team, and plays the snap.
     - Bomb and crystal models are static meshes, so the visible trap can only be swapped by authoring a new `DamageTrap` blueprint (Unreal editor with stub classes; not set up). **Update 2026-11-18:** a cooked-asset route without the editor (clone `BP_ENV_co_TrapDamage` with UAssetGUI, swap particles and sound, shrink meshes) is [untested].

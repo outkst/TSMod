@@ -1,6 +1,6 @@
-# Test plan: save editor and Lua hooks
+# Test plan: save editor, Lua hooks, and build tools
 
-This plan gives the unit tests of the save editor (`tools/saveeditor`) and the stub tests of the Lua hooks (`mods/dragan_trap` and `mods/landroi_heroic_end`). The method comes from Bill Laboon, "A Friendly Introduction to Software Testing" (chapters 4, 6, 13, and 14):
+This plan gives the unit tests of the save editor (`tools/saveeditor`) and the stub tests of the Lua hooks (`mods/dragan_trap`, `mods/landroi_heroic_end`, and `mods/d_hooks`), and the tests of the build tools. The method comes from Bill Laboon, "A Friendly Introduction to Software Testing" (chapters 4, 6, 13, and 14):
 
 - Each function has equivalence classes. The tests use the boundary values on the 2 sides of each limit, and 1 middle value of each class.
 - The tests include usual conditions, edge conditions, and corner conditions. They include conditions that are satisfactory and conditions that are not satisfactory.
@@ -435,10 +435,11 @@ This table shows the tests for each requirement.
 
 ### Lua hooks: stub-based unit tests
 
-These tests examine the Lua hooks of 2 mods:
+These tests examine the Lua hooks of 3 mods:
 
 - `mods/dragan_trap/src/battlebase_append.lua` (Blasting Charge and Sticky Charge)
 - `mods/landroi_heroic_end/src/battlebase_append.lua` (Heroic End)
+- `mods/d_hooks/src/battlebase_append.lua` (the side of the units that Puppet Master and Pull Strings summon)
 
 The tests use a stub game environment (`tests/lua/stubs.lua`). Each test gets a new environment and a new copy of the mod. Thus, no test changes the result of a different test, and the sequence of the tests is not important. Each Lua test runs in a different Lua process. Pytest runs each Lua test as 1 pytest test (`tests/lua/test_lua_hooks.py`).
 
@@ -471,6 +472,9 @@ The requirements come from the code comments and from the `note` of each `mod.js
 - REQ-LUA-23: The hooks write to the log through `TSMOD_RLOG` of their own environment. If `TSMOD_RLOG` is not there, the hooks write nothing. If `TSMOD_RLOG` gives an error, the error does not go to the game.
 - REQ-LUA-24: Each `mods/*/src/*.lua` file compiles with Lua 5.1.
 - REQ-LUA-25: The test tools find each Lua test. The test IDs that `CASE_RE` finds are equal to the test IDs that `runner.lua FILE list` gives, in the same sequence, with no duplicate. The mutation text occurs 1 time in the mod file, also with CRLF line ends.
+- REQ-LUA-26: A unit that appears in the Puppet Master action of Idore, or in an action of the Hierophant of the player, goes to team A. The puppets of an enemy Hierophant stay in team B.
+- REQ-LUA-27: The hook uses its list of units only for the action of the unit that started it. A Quietus of the Hierophant does not move new enemies to team A.
+- REQ-LUA-28: After a resumed battle, the Lua state is new. The hook knows the Hierophant of the player from team A and the unit ID `UNIT_MASTER_CH_N201P`. An error in this read does not go to the game.
 
 #### Equivalence classes and boundary values
 
@@ -495,6 +499,8 @@ This table gives the classes for each input. A boundary value is the last value 
 | Result of `CheckTriggerHPZeroFromSlipDamage` | `true`, `false` | Both |
 | `TSMOD_RLOG` | Not there, there, gives an error, only in `_G` | All 4 |
 | Stub game function | Gives a value, gives an error | Both |
+| Unit that starts the action (Puppet Master hook) | Idore, the Hierophant of the player, an enemy Hierophant, a different unit | All 4 |
+| Lua state (Puppet Master hook) | The same battle, a resumed battle | Both |
 
 #### Tests
 
@@ -574,10 +580,19 @@ This table gives each test. "Pre" is the precondition. The initial `CheckTrapAnd
 | LUA-HE-23 | No log function | `TSMOD_RLOG` is `nil` | Landroi, Heroic End | 0, buffs, KO | 23 |
 | LUA-HE-24 | Log function gives an error | `TSMOD_RLOG` gives an error | Landroi, Heroic End | 0, buffs, KO | 23 |
 | LUA-HE-25 | Error in the initial function | Initial function gives an error | Landroi, Heroic End | Error goes to the caller, no buffs | 2 |
+| LUA-PM-1 | Puppet Master | Idore, 1 enemy | Puppet Master, the Hierophant appears | Hierophant in team A, enemy in team B, 15 and 7 | 2, 26 |
+| LUA-PM-2 | Pull Strings | Hierophant in team A | A move of the Hierophant, a puppet appears | Puppet in team A | 26 |
+| LUA-PM-3 | Quietus in the turn of the Hierophant | Hierophant in team A | Quietus, a new enemy appears, then an action of an enemy | New enemy stays in team B (regression, DEFECT-LUA-2) | 27 |
+| LUA-PM-4 | Quietus, then a move | Hierophant in team A | Quietus, then a move, a puppet appears | Puppet in team A | 26, 27 |
+| LUA-PM-5 | Resumed battle | New Lua state, Hierophant in team A | A move of the Hierophant, a puppet appears | Puppet in team A (regression, DEFECT-LUA-3) | 28 |
+| LUA-PM-6 | Enemy Hierophant | 2 enemies, IDs `N201_2` and `N201P` | A move of each, a unit appears | New units stay in team B | 26 |
+| LUA-PM-7 | Different unit in team A | 1 ally | A move, an enemy appears | Enemy stays in team B | 26 |
+| LUA-PM-8 | Error in the team read | Hierophant in team A | `GetTeamId` gives an error | 15 and 7, no error to the game | 28 |
 | LUA-SYN-1 to LUA-SYN-75 | Syntax check | `luac5.1` next to `lua5.1`, or `luac5.1` on the PATH | `luac5.1 -p` on 1 file | Exit code 0 | 24 |
 | `test_case_ids_match_runner[dragan]` | Test IDs of `test_dragan.lua` | Lua 5.1 | `runner.lua test_dragan.lua list` | Equal to the `CASE_RE` IDs, same sequence, no duplicate | 25 |
 | `test_case_ids_match_runner[heroic_end]` | Test IDs of `test_heroic_end.lua` | Lua 5.1 | `runner.lua test_heroic_end.lua list` | Equal to the `CASE_RE` IDs, same sequence, no duplicate | 25 |
-| `test_mutant_text_occurs_once[mutant-<case>-<n>]` | The mutation text occurs 1 time (1 test for each mutant, 14 tests) | No Lua is necessary | The mod file, with CRLF changed to LF | Count is 1 | 25 |
+| `test_case_ids_match_runner[puppet_master]` | Test IDs of `test_puppet_master.lua` | Lua 5.1 | `runner.lua test_puppet_master.lua list` | Equal to the `CASE_RE` IDs, same sequence, no duplicate | 25 |
+| `test_mutant_text_occurs_once[mutant-<case>-<n>]` | The mutation text occurs 1 time (1 test for each mutant, 17 tests) | No Lua is necessary | The mod file, with CRLF changed to LF | Count is 1 | 25 |
 
 #### Traceability matrix
 
@@ -586,7 +601,7 @@ This matrix gives the tests for each requirement. Each requirement has a minimum
 | Requirement | Tests |
 |---|---|
 | REQ-LUA-1 | DT-1, DT-3, DT-4, DT-5 |
-| REQ-LUA-2 | DT-2, DT-6, DT-8, DT-10, DT-18, DT-36 to DT-40, HE-4, HE-25 |
+| REQ-LUA-2 | DT-2, DT-6, DT-8, DT-10, DT-18, DT-36 to DT-40, HE-4, HE-25, PM-1 |
 | REQ-LUA-3 | DT-7, DT-8, DT-17 |
 | REQ-LUA-4 | DT-11, DT-12, DT-13, DT-14, DT-15 |
 | REQ-LUA-5 | DT-7 |
@@ -609,7 +624,10 @@ This matrix gives the tests for each requirement. Each requirement has a minimum
 | REQ-LUA-22 | HE-21, HE-22 |
 | REQ-LUA-23 | DT-41, DT-42, DT-43, HE-23, HE-24 |
 | REQ-LUA-24 | SYN-1 to SYN-75 |
-| REQ-LUA-25 | `test_case_ids_match_runner[dragan]`, `test_case_ids_match_runner[heroic_end]`, `test_mutant_text_occurs_once` |
+| REQ-LUA-25 | `test_case_ids_match_runner[dragan]`, `test_case_ids_match_runner[heroic_end]`, `test_case_ids_match_runner[puppet_master]`, `test_mutant_text_occurs_once` |
+| REQ-LUA-26 | PM-1, PM-2, PM-4, PM-6, PM-7 |
+| REQ-LUA-27 | PM-3, PM-4 |
+| REQ-LUA-28 | PM-5, PM-8 |
 
 #### Mutation check
 
@@ -631,9 +649,36 @@ The mutation tests copy the mod file to a temporary folder and change 1 part. Ea
 | LUA-HE-4 | `return 0` changes to `return r` |
 | LUA-HE-8 | The `u ~= TSMOD_HE_UNIT` condition is removed |
 | LUA-HE-15 | `st.Hp > 0` changes to `st.Hp > 1` |
+| LUA-PM-3 | The DEFECT-LUA-2 repair is removed: the hook does not compare the unit |
+| LUA-PM-5 | The DEFECT-LUA-3 repair is removed: the hook does not read the team and the unit ID |
+| LUA-PM-6 | The hook reads only the unit ID, not the team |
 
 #### Defects
 
 DEFECT-LUA-1 was in `mods/dragan_trap/src/battlebase_append.lua:90-93`. The function `tsmod_sc_has()` changed an error of `IsStatusEffectTriggered` to "status gone". Thus, 1 status read with an error removed the Sticky Charge mark immediately. The repair adds `tsmod_sc_read()`, which returns the error. Thus, `tsmod_sc_check_one()` returns `false` and the error, and the check counts the error (REQ-LUA-13). At the mark, an error gives no mark (REQ-LUA-9). Thus, LUA-DT-35 has no `xfail` mark.
 
 The `IsStatusEffectTriggered` stub gives the `sticky` field only when the status argument is 34 (`stubs.DELAY_DAMAGE`). For each other value, it gives `false`.
+
+DEFECT-LUA-2 was in `mods/d_hooks/src/battlebase_append.lua`. When the summoned Hierophant used a Quietus, the hook kept a list of the units in the battle, and no function removed it. The next action of a different unit then moved each new enemy to the team of the player. The repair keeps the name of the unit with the list (REQ-LUA-27).
+
+DEFECT-LUA-3 was in the same file. After a resumed battle, the hook did not know the Hierophant of the player, and her puppets were enemies. The repair reads the team and the unit ID (REQ-LUA-28).
+
+The repairs of DEFECT-LUA-2 and DEFECT-LUA-3 have only stub tests. No test in the game shows them (review, 2026-12-31).
+
+# Part 3: build tools
+
+The tests in `tests/tools/test_build_tools.py` examine the tools that build the mod and the release. Stubs replace the game pak, `luac5.1`, `repak`, and UAssetGUI. The tests write only in a temporary folder. The docstring of each test gives its ID, its input, and its result.
+
+| Tool | Requirement | Tests |
+|---|---|---|
+| `tools/build_mod.py` | A build removes only its own files, and only after it finds each source file. It stops in a folder that is not for builds. | BT-1, BT-2, BT-3 |
+| `tools/build_mod.py` | After an error of `repak`, the folder `stage` is there again. | BT-4 |
+| `tools/build_mod.py` | A compiled script does not contain the folder of the person who builds. | BT-5 |
+| `tools/build_mod.py` | The build reads `mod.json` as UTF-8. It writes each decimal value as a 32-bit float. | BT-6, BT-7 |
+| `tools/verify_stage.py`, `tools/kit_audit.py` | The exit code is 0 only if the tool examined tables and found no problem (`verify_stage.py`). No stage folder is an error. | BT-8, BT-9, BT-10, BT-11 |
+| `tools/make_release.py` | The tool does not remove backups that the editor made in the release folder. It makes no release without a pak. | BT-12, BT-13, BT-14 |
+| `mods/npc_prohibit/make_mod.py` | Without the decompiled scripts, the generator writes nothing. | BT-15, BT-16 |
+| `tools/gen_recruit.py` | Each target of a tree ability is in a table or in the spec. | BT-17, BT-18 |
+| `mods/cut_battles/maps/*.py` | An error of UAssetGUI stops the script. An old level is not a success. (`tools/make_trap_bomb.py` has the same repair, but no test: it reads files of the game.) | BT-19, BT-20 |
+| `tools/paths.py` | The tools find the saves if Windows keeps Documents in a different folder. | BT-21, BT-22 |
+| `tools/wbmap.py` | A block that the tool cannot read does not stop the grid. | BT-23 |

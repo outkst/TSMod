@@ -15,7 +15,9 @@
 
 Steps: luac5.1 compile -> XOR-encrypt with the ORIGINAL file's key offset -> stage under
 TRIANGLE_STRATEGY/Content/LuaScriptBin/Src/... -> repak pack (V11, mount ../../../)
-Output: <mod_dir>/build/<name>_P.pak
+Output: <mod_dir>/build/<name>_P.pak, or <DIR>/<name>_P.pak with --out.
+In the output folder, a build removes only its own files from the previous build (stage/, src/, <name>_P/ and
+<name>_P.pak), and only after it found every source file. It stops if DIR holds the game pak or is a mod folder.
 """
 import json, os, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -128,7 +130,9 @@ def apply_dt_edits(edits, stage):
         final = {(e['row'], e['field']): e for e in tedits}   # last edit wins
         for e in final.values():
             got = rows2[e['row']][e['field']]['v']
-            assert (abs(got - float(e['value'])) < 1e-6 if isinstance(got, float) else got == e['value']) if not isinstance(got, str) else got == str(e['value']), (e, got)
+            # a table keeps 32-bit floats (100.1 reads back as 100.0999984741211): compare with the value in 32 bits
+            f32 = lambda v: struct.unpack('<f', struct.pack('<f', float(v)))[0]
+            assert (abs(got - f32(e['value'])) < 1e-6 if isinstance(got, float) else got == e['value']) if not isinstance(got, str) else got == str(e['value']), (e, got)
         assert len(rows2) == len(rows) == vanilla_rows + len(added)
 
 
@@ -143,7 +147,7 @@ def collect(mod_dirs):
     full, appends, dt, fbs, clones, bps = {}, {}, [], [], [], []
     UNIT_ACTOR = []; RAW_FILES = []
     for d in mod_dirs:
-        cfg = json.load(open(os.path.join(d, 'mod.json')))
+        cfg = json.load(open(os.path.join(d, 'mod.json'), encoding='utf-8'))
         for src, target in cfg.get('lua', {}).items():
             if target in full:
                 raise SystemExit(f'conflict: {target} fully replaced by both {full[target]} and {d}')
@@ -167,7 +171,8 @@ def build_lua(target, base_path, append_paths, build, stage):
     os.makedirs(os.path.dirname(merged), exist_ok=True)
     open(merged, 'w', encoding='utf-8').write(src)
     luac_out = merged + 'c'
-    subprocess.run([LUAC, '-o', luac_out, merged], check=True)
+    # Lua keeps the file name that luac gets in the bytecode: give a relative name, not the builder's own folders.
+    subprocess.run([LUAC, '-o', target + '.luac', target + '.lua'], check=True, cwd=os.path.join(build, 'src'))
     orig = open(os.path.join(ORIG, target + '.lub'), 'rb').read()
     off = lubcrypt.find_offset(orig)
     data = lubcrypt.xor(open(luac_out, 'rb').read(), off)
@@ -179,16 +184,46 @@ def build_lua(target, base_path, append_paths, build, stage):
     print(f'  {target}.lub  [{how}]  offset={off}  {len(orig)} -> {len(data)} bytes')
 
 
+def check_sources(appends, bases):
+    """Stops if a file or a program that the build reads is missing. It runs before the previous build is removed."""
+    need = [f for fs in appends.values() for f in fs] + list(bases.values()) + [src for src, _ in RAW_FILES] + [REPAK]
+    if bases:
+        need += [LUAC] + [os.path.join(ORIG, t + '.lub') for t in bases]
+    missing = [f for f in need if not os.path.isfile(f)]
+    if missing: raise SystemExit('missing source file(s), nothing was changed:\n  ' + '\n  '.join(missing))
+
+
+def clean_out(build, name):
+    """Removes the previous build from the output folder: only the files and folders that this tool writes.
+
+    If the folder holds something else under one of these names, the build stops and removes nothing."""
+    if os.path.exists(os.path.join(build, paths.PAK_NAME)):
+        raise SystemExit(f'{build} holds the game pak. Build into a different folder, then copy {name}_P.pak there.')
+    if os.path.exists(os.path.join(build, 'mod.json')):
+        raise SystemExit(f'{build} is a mod folder. Give --out a different folder (the default is <mod_dir>/build).')
+    own = []
+    for folder, top in (('stage', 'TRIANGLE_STRATEGY'), (name + '_P', 'TRIANGLE_STRATEGY'), ('src', 'Newera_Handling')):
+        p = os.path.join(build, folder)
+        if not os.path.isdir(p): continue
+        other = [x for x in os.listdir(p) if x != top]
+        if other: raise SystemExit(f'{p} is not from a build (it holds {other[0]}). Give --out a different folder.')
+        own.append(p)
+    for p in own: shutil.rmtree(p)
+    pak = os.path.join(build, name + '_P.pak')
+    if os.path.exists(pak): os.remove(pak)
+
+
 def main(mod_dirs, name=None, out_dir=None):
     mod_dirs = [os.path.abspath(d) for d in mod_dirs]
     if name is None:
-        name = json.load(open(os.path.join(mod_dirs[0], 'mod.json')))['name']
+        name = json.load(open(os.path.join(mod_dirs[0], 'mod.json'), encoding='utf-8'))['name']
     build = out_dir or os.path.join(mod_dirs[0], 'build')
     stage = os.path.join(build, 'stage')
-    shutil.rmtree(build, ignore_errors=True); os.makedirs(stage)
     full, appends, dt, fbs, clones, bps = collect(mod_dirs)
-    for target in sorted(set(full) | set(appends)):
-        base = full.get(target) or os.path.join(DECOMPILED, *target.split('/')) + '.lua'
+    bases = {t: full.get(t) or os.path.join(DECOMPILED, *t.split('/')) + '.lua' for t in sorted(set(full) | set(appends))}
+    check_sources(appends, bases)
+    clean_out(build, name); os.makedirs(stage)
+    for target, base in bases.items():
         build_lua(target, base, appends.get(target, []), build, stage)
     apply_dt_edits(dt, stage)
     if clones:                                # renamed sprite asset copies (tools/sprite_clone.py)
@@ -211,8 +246,10 @@ def main(mod_dirs, name=None, out_dir=None):
     pak_dir = os.path.join(build, name + '_P')
     os.rename(stage, pak_dir)
     pak = os.path.join(build, name + '_P.pak')
-    subprocess.run([REPAK, 'pack', '--version', 'V11', '--mount-point', '../../../', pak_dir, pak], check=True)
-    os.rename(pak_dir, stage)
+    try:
+        subprocess.run([REPAK, 'pack', '--version', 'V11', '--mount-point', '../../../', pak_dir, pak], check=True)
+    finally:
+        os.rename(pak_dir, stage)             # also after an error, so that verify_stage finds the stage folder
     print('built', pak, os.path.getsize(pak), 'bytes')
 
 
